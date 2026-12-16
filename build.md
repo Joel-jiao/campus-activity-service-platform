@@ -40,7 +40,7 @@ VERSION()
 | 任务 | 实际执行情况 | 结论 |
 | --- | --- | --- |
 | P0-02 全量备份 | **未执行** `mysqldump`。理由：本次改造未执行任何 DDL/DML 破坏性语句（唯一 DML 为 P0-10 方案 B 的两条口令 UPDATE，见 §3.4），风险面不涉及整库重建 | 降级执行，遗留待 DBA 补做 |
-| P0-03 分支快照 | **未执行**。工作目录 `d:\Code\campus-activity-service-platform` **不是 Git 仓库**（`git rev-parse HEAD` 返回 `fatal: not a git repository`），无法建分支；亦未按备注复制 `src_backup_YYYYMMDD/`（避免污染工作区） | 阻塞项，需 TL 初始化 Git 后补做 |
+| P0-03 分支快照 | **已补做**。`git init -b main` 初始化仓库，首次提交 `24a758b`（122 个文件）作为基线快照，随后 `git checkout -b feature/p0-baseline` 建改造分支并切入；工作区 clean | 通过（基线 `24a758b`，当前分支 `feature/p0-baseline`） |
 | P0-04 建库授权 | **未取得书面授权**，因此**未执行** `sql/create_table.sql`（其含 9 条 `DROP TABLE IF EXISTS`） | 未执行破坏性操作，符合“无授权不得执行” |
 | P0-05 基线存档 | **未产出** `baseline-before-compile.log` / `baseline-before-startup.log` / `baseline-before-deps.log`（改动前未采集） | 缺失，V-01 的 “warning 对比” 因此不可量化 |
 | P0-06 微信资质 | 流程性事项，本机无法完成 | 未执行，不阻断 G1 |
@@ -351,7 +351,7 @@ double|float（entity 目录） => 0 命中
 | 序号 | 偏差 | 原因与处置 |
 | --- | --- | --- |
 | 1 | P0-02 未做 `mysqldump` 备份 | 本次未执行任何 DDL/DROP；如后续需重跑 `create_table.sql`，必须先补备份 |
-| 2 | P0-03 未建 `feature/p0-baseline` 分支 | 目录非 Git 仓库；建议 TL 先 `git init` 并首次提交作为基线，再按任务回滚 |
+| 2 | P0-03 分支晚于代码改造完成 | 改造前工作目录非 Git 仓库，无法先建分支；已补做：`main` 上的首个提交 `24a758b` 即为「改造后」基线快照，`feature/p0-baseline` 指向同一提交。**改造前的原始状态无版本记录可回溯** |
 | 3 | P0-05 基线日志/台账缺失 | 改动前未采集，无法做“warning 数量对比”；IS 台账需 QA 补齐 |
 | 4 | P0-18 未执行 `create_table.sql` | 缺 P0-04 书面授权；且库已是目标结构，重跑属破坏性操作，改为只读核对 + 冒烟 |
 | 5 | P0-10 采用方案 B | 种子密文与两种历史算法均不匹配，自动升级无法覆盖种子账号；已用脚本重算 BCrypt |
@@ -384,7 +384,7 @@ double|float（entity 目录） => 0 命中
 | `LogInterceptor` 打印请求参数，登录请求会输出明文 `userPassword` | 口令泄露到日志 | 列入 P1：对 `/user/login` 等接口参数脱敏 |
 | 同时存在 `MainApplication` 与 `MyBatisPlusConfig` 两处 `@MapperScan` | 启动出现 `Skipping MapperFactoryBean... Bean already defined` WARN | 列入 P2：删除其中一处 |
 | `GlobalExceptionHandler` 对业务异常打印 ERROR 全栈 | 日志噪音、误判故障 | 列入 P2：业务异常降级为 WARN 且不打栈 |
-| 无 Git 版本管理 | 无法回退、无法追溯单任务提交 | P0 收尾前 `git init` 并补基线提交 |
+| 改造前状态无版本记录 | 若需回退到「改造前代码」，只能依据 §4 文件清单反向操作，不能 `git revert` | 后续每个任务一个提交（前缀 `P0-XX:`），不再混提 |
 | 库结构与 `sql/create_table.sql` 列顺序存在细微差异（`user` 的 openid 三列位置） | 功能无影响，但脚本重跑与现库不完全等价 | 后续以脚本为准重建时统一 |
 | `CosManagerTest` 长期失败 | `mvn test` 恒红，掩盖真实回归 | QA 修复或禁用，纳入门禁治理 |
 
