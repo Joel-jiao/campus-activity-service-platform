@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- @author <a href="https://github.com/liyupi">程序员鱼皮</a> -->
+<!-- @from <a href="https://yupi.icu">编程导航知识星球</a> -->
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yupi.springbootinit.mapper.ActivityMapper">
+
+    <!-- 名额 +1：条件更新，status=1(已通过) 且未满员才更新成功 -->
+    <update id="increaseParticipants">
+        UPDATE activity
+        SET currentParticipants = currentParticipants + 1,
+            version = version + 1,
+            updateTime = NOW()
+        WHERE id = #{activityId}
+          AND deleteTime IS NULL
+          AND status = 1
+          AND (maxParticipants = 0 OR currentParticipants &lt; maxParticipants)
+    </update>
+
+    <!-- 名额 -1：条件更新，避免扣成负数 -->
+    <update id="decreaseParticipants">
+        UPDATE activity
+        SET currentParticipants = currentParticipants - 1,
+            version = version + 1,
+            updateTime = NOW()
+        WHERE id = #{activityId}
+          AND deleteTime IS NULL
+          AND currentParticipants &gt; 0
+    </update>
+
+</mapper>
