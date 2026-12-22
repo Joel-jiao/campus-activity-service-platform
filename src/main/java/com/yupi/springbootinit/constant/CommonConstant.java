@@ -14,8 +14,8 @@ public interface CommonConstant {
     String SORT_ORDER_ASC = "ascend";
 
     /**
-     * 降序
+     * 降序（P0 D-4：修正原值前导空格，与前端/PageRequest 的 ascend/descend 口径一致）
      */
-    String SORT_ORDER_DESC = " descend";
+    String SORT_ORDER_DESC = "descend";
     
 }

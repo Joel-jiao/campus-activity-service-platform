@@ -4,7 +4,6 @@ import cn.hutool.core.io.FileUtil;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.ErrorCode;
 import com.yupi.springbootinit.common.ResultUtils;
-import com.yupi.springbootinit.constant.FileConstant;
 import com.yupi.springbootinit.exception.BusinessException;
 import com.yupi.springbootinit.manager.CosManager;
 import com.yupi.springbootinit.model.dto.file.UploadFileRequest;
@@ -24,6 +23,8 @@ import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.io.File;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * 文件接口
@@ -35,6 +36,21 @@ import java.util.Arrays;
 @RequestMapping("/file")
 @Slf4j
 public class FileController {
+
+    /**
+     * 头像大小上限 1MB
+     */
+    static final long MAX_AVATAR_BYTES = 1024 * 1024L;
+
+    /**
+     * 活动封面 / 评价图片大小上限 5MB
+     */
+    static final long MAX_MEDIA_BYTES = 5 * 1024 * 1024L;
+
+    /**
+     * 允许上传的图片后缀（统一小写比较；不允许 svg，避免脚本内容托管风险）
+     */
+    static final List<String> ALLOWED_IMAGE_SUFFIXES = Arrays.asList("jpeg", "jpg", "png", "webp");
 
     @Resource
     private UserService userService;
@@ -66,14 +82,14 @@ public class FileController {
         }
         validFile(multipartFile, fileUploadBizEnum);
         User loginUser = userService.getLoginUser(request);
-        // 文件目录：根据业务、用户来划分
+        // 文件目录：根据业务、用户来划分；文件名仅用随机串 + 归一后缀，不保留原文件名（防路径穿越/非法字符）
         String uuid = RandomStringUtils.randomAlphanumeric(8);
-        String filename = uuid + "-" + multipartFile.getOriginalFilename();
+        String filename = uuid + "." + resolveSuffix(multipartFile.getOriginalFilename());
         String filepath = String.format("/%s/%s/%s", fileUploadBizEnum.getValue(), loginUser.getId(), filename);
         File file = null;
         try {
-            // 上传文件
-            file = File.createTempFile(filepath, null);
+            // 上传文件（临时文件使用固定安全前缀，避免原文件名/路径参与临时文件创建）
+            file = File.createTempFile("casp-upload-", ".tmp");
             multipartFile.transferTo(file);
             cosManager.putObject(filepath, file);
             // 返回可访问地址（F6 D-5：域名可配置）
@@ -93,24 +109,36 @@ public class FileController {
     }
 
     /**
-     * 校验文件
+     * 校验文件：非空、按业务类型限制大小、后缀白名单（小写比较）
+     * <p>P0 D-1：user_avatar ≤1MB；activity_cover / activity_feedback ≤5MB；均仅允许 jpeg/jpg/png/webp。
+     * 包级可见以便单元测试直接断言。
      *
-     * @param multipartFile
+     * @param multipartFile     上传文件
      * @param fileUploadBizEnum 业务类型
      */
-    private void validFile(MultipartFile multipartFile, FileUploadBizEnum fileUploadBizEnum) {
-        // 文件大小
-        long fileSize = multipartFile.getSize();
-        // 文件后缀
-        String fileSuffix = FileUtil.getSuffix(multipartFile.getOriginalFilename());
-        final long ONE_M = 1024 * 1024L;
-        if (FileUploadBizEnum.USER_AVATAR.equals(fileUploadBizEnum)) {
-            if (fileSize > ONE_M) {
-                throw new BusinessException(ErrorCode.PARAMS_ERROR, "文件大小不能超过 1M");
-            }
-            if (!Arrays.asList("jpeg", "jpg", "svg", "png", "webp").contains(fileSuffix)) {
-                throw new BusinessException(ErrorCode.PARAMS_ERROR, "文件类型错误");
-            }
+    void validFile(MultipartFile multipartFile, FileUploadBizEnum fileUploadBizEnum) {
+        if (multipartFile == null || multipartFile.isEmpty()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "文件不能为空");
         }
+        long maxBytes = FileUploadBizEnum.USER_AVATAR.equals(fileUploadBizEnum) ? MAX_AVATAR_BYTES : MAX_MEDIA_BYTES;
+        if (multipartFile.getSize() > maxBytes) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,
+                    "文件大小不能超过 " + (maxBytes / (1024 * 1024L)) + "M");
+        }
+        String suffix = resolveSuffix(multipartFile.getOriginalFilename());
+        if (!ALLOWED_IMAGE_SUFFIXES.contains(suffix)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "文件类型错误");
+        }
+    }
+
+    /**
+     * 取原文件名后缀并归一为小写；空文件名/无后缀返回空串
+     *
+     * @param originalFilename 原始文件名
+     * @return 小写后缀（不含点）
+     */
+    static String resolveSuffix(String originalFilename) {
+        String suffix = FileUtil.getSuffix(originalFilename);
+        return suffix == null ? "" : suffix.toLowerCase(Locale.ROOT);
     }
 }

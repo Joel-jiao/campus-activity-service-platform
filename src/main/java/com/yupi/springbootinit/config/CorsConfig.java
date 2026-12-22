@@ -1,12 +1,16 @@
 package com.yupi.springbootinit.config;
 
 import com.yupi.springbootinit.aop.LoginTokenInterceptor;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.CorsRegistration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import javax.annotation.Resource;
+import java.util.Arrays;
 
 /**
  * 全局跨域配置
@@ -20,17 +24,28 @@ public class CorsConfig implements WebMvcConfigurer {
     @Resource
     private LoginTokenInterceptor loginTokenInterceptor;
 
+    /**
+     * 允许跨域的来源模式白名单（逗号分隔），默认仅本机开发地址；
+     * 生产通过环境变量 CASP_CORS_ALLOWED_ORIGIN_PATTERNS 注入实际 H5 域名列表（P0 D-3）。
+     */
+    @Value("${casp.cors.allowed-origin-patterns:http://localhost:*,http://127.0.0.1:*}")
+    private String allowedOriginPatterns;
+
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        // 覆盖所有请求
-        registry.addMapping("/**")
-                // 允许发送 Cookie
-                .allowCredentials(true)
-                // 放行哪些域名（必须用 patterns，否则 * 会和 allowCredentials 冲突）
-                .allowedOriginPatterns("*")
+        String[] patterns = Arrays.stream(StringUtils.defaultString(allowedOriginPatterns).split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .toArray(String[]::new);
+        CorsRegistration registration = registry.addMapping("/**");
+        // P0 D-3：清空默认的 "*"，仅按白名单 patterns 回显允许来源；为空则不放行任何跨域来源
+        registration.allowCredentials(true)
+                .allowedOrigins(new String[0])
+                .allowedOriginPatterns(patterns)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
-                .exposedHeaders("*");
+                // 仅暴露导出文件名响应头（导出下载读取 Content-Disposition），不再暴露全部响应头
+                .exposedHeaders("Content-Disposition");
     }
 
     @Override
