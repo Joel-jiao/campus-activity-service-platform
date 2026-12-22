@@ -62,7 +62,7 @@
           AND createTime &gt;= #{startTime}
           AND createTime &lt; #{endTime}
         GROUP BY DATE_FORMAT(createTime, '%Y-%m-%d')
-        ORDER BY DATE_FORMAT(createTime, '%Y-%m-%d') ASC
+        ORDER BY DATE_FORMAT(createTime, '%Y-%m-%d')
     </select>
 
 </mapper>

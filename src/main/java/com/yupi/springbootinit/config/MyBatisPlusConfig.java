@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
 /**
  * MyBatis Plus 配置
  *
- * @author https://github.com/liyupi
+ * @author <a href="https://github.com/liyupi">liyupi</a>
  */
 @Configuration
 public class MyBatisPlusConfig {
@@ -20,7 +20,7 @@ public class MyBatisPlusConfig {
      * <p>
      * 注意：分页插件必须位于拦截器链最末位，否则 count 语句会异常。
      *
-     * @return
+     * @return MyBatis Plus 拦截器
      */
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {

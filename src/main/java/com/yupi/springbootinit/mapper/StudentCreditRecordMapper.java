@@ -12,7 +12,7 @@ import java.util.List;
  * 学生学分记录 Mapper
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 public interface StudentCreditRecordMapper extends BaseMapper<StudentCreditRecord> {
 

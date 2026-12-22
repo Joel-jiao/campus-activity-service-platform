@@ -15,7 +15,7 @@ import java.util.Date;
  * 特例：本表只追加不删除，没有 deleteTime 列，也不使用 @TableLogic。
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @TableName(value = "operation_log")
 @Data

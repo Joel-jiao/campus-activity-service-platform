@@ -14,7 +14,7 @@ import java.util.List;
  * 用户服务
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 public interface UserService extends IService<User> {
 
@@ -33,7 +33,7 @@ public interface UserService extends IService<User> {
      *
      * @param userAccount  用户账户
      * @param userPassword 用户密码
-     * @param request
+     * @param request      当前请求（用于写入 session 登录态）
      * @return 脱敏后的用户信息
      */
     LoginUserVO userLogin(String userAccount, String userPassword, HttpServletRequest request);
@@ -41,32 +41,32 @@ public interface UserService extends IService<User> {
     /**
      * 获取当前登录用户
      *
-     * @param request
-     * @return
+     * @param request 当前请求
+     * @return 当前登录用户，未登录时抛出 NOT_LOGIN_ERROR
      */
     User getLoginUser(HttpServletRequest request);
 
     /**
      * 获取当前登录用户（允许未登录）
      *
-     * @param request
-     * @return
+     * @param request 当前请求
+     * @return 当前登录用户，未登录时返回 null
      */
     User getLoginUserPermitNull(HttpServletRequest request);
 
     /**
      * 是否为管理员
      *
-     * @param request
-     * @return
+     * @param request 当前请求
+     * @return 是否为管理员
      */
     boolean isAdmin(HttpServletRequest request);
 
     /**
      * 是否为管理员
      *
-     * @param user
-     * @return
+     * @param user 用户
+     * @return 是否为管理员
      */
     boolean isAdmin(User user);
 
@@ -82,39 +82,40 @@ public interface UserService extends IService<User> {
     /**
      * 用户注销
      *
-     * @param request
-     * @return
+     * @param request 当前请求
+     * @return 是否注销成功
      */
     boolean userLogout(HttpServletRequest request);
 
     /**
      * 获取脱敏的已登录用户信息
      *
-     * @return
+     * @param user 用户
+     * @return 脱敏后的已登录用户信息
      */
     LoginUserVO getLoginUserVO(User user);
 
     /**
      * 获取脱敏的用户信息
      *
-     * @param user
-     * @return
+     * @param user 用户
+     * @return 脱敏后的用户信息
      */
     UserVO getUserVO(User user);
 
     /**
      * 获取脱敏的用户信息
      *
-     * @param userList
-     * @return
+     * @param userList 用户列表
+     * @return 脱敏后的用户信息列表
      */
     List<UserVO> getUserVO(List<User> userList);
 
     /**
      * 获取查询条件
      *
-     * @param userQueryRequest
-     * @return
+     * @param userQueryRequest 用户查询请求
+     * @return 查询条件
      */
     QueryWrapper<User> getQueryWrapper(UserQueryRequest userQueryRequest);
 

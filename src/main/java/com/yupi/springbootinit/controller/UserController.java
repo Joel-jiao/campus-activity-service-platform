@@ -29,7 +29,7 @@ import java.util.List;
  * 用户接口
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @RestController
 @RequestMapping("/user")
@@ -47,8 +47,8 @@ public class UserController {
     /**
      * 用户注册
      *
-     * @param userRegisterRequest
-     * @return
+     * @param userRegisterRequest 用户注册请求
+     * @return 新用户 id
      */
     @PostMapping("/register")
     @OperationLog(module = "user", operationType = "CREATE", description = "用户注册")
@@ -69,9 +69,9 @@ public class UserController {
     /**
      * 用户登录
      *
-     * @param userLoginRequest
-     * @param request
-     * @return
+     * @param userLoginRequest 用户登录请求
+     * @param request          当前请求
+     * @return 脱敏后的登录用户信息（含 token）
      */
     @PostMapping("/login")
     @OperationLog(module = "user", operationType = "LOGIN", description = "用户登录")
@@ -91,8 +91,8 @@ public class UserController {
     /**
      * 用户注销
      *
-     * @param request
-     * @return
+     * @param request 当前请求
+     * @return 是否注销成功
      */
     @PostMapping("/logout")
     @OperationLog(module = "user", operationType = "LOGOUT", description = "用户注销")
@@ -107,8 +107,8 @@ public class UserController {
     /**
      * 获取当前登录用户
      *
-     * @param request
-     * @return
+     * @param request 当前请求
+     * @return 脱敏后的当前登录用户信息
      */
     @GetMapping("/get/login")
     public BaseResponse<LoginUserVO> getLoginUser(HttpServletRequest request) {
@@ -123,9 +123,9 @@ public class UserController {
     /**
      * 创建用户
      *
-     * @param userAddRequest
-     * @param request
-     * @return
+     * @param userAddRequest 新增用户请求
+     * @param request        当前请求
+     * @return 新用户 id
      */
     @PostMapping("/add")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -146,9 +146,9 @@ public class UserController {
     /**
      * 删除用户
      *
-     * @param deleteRequest
-     * @param request
-     * @return
+     * @param deleteRequest 删除请求
+     * @param request       当前请求
+     * @return 是否删除成功
      */
     @PostMapping("/delete")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -164,9 +164,9 @@ public class UserController {
     /**
      * 更新用户
      *
-     * @param userUpdateRequest
-     * @param request
-     * @return
+     * @param userUpdateRequest 更新用户请求
+     * @param request           当前请求
+     * @return 是否更新成功
      */
     @PostMapping("/update")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -186,9 +186,9 @@ public class UserController {
     /**
      * 根据 id 获取用户（仅管理员）
      *
-     * @param id
-     * @param request
-     * @return
+     * @param id      用户 id
+     * @param request 当前请求
+     * @return 用户信息
      */
     @GetMapping("/get")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -204,11 +204,12 @@ public class UserController {
     /**
      * 根据 id 获取包装类
      *
-     * @param id
-     * @param request
-     * @return
+     * @param id      用户 id
+     * @param request 当前请求
+     * @return 脱敏后的用户信息
      */
     @GetMapping("/get/vo")
+    @AuthCheck
     public BaseResponse<UserVO> getUserVOById(long id, HttpServletRequest request) {
         BaseResponse<User> response = getUserById(id, request);
         User user = response.getData();
@@ -218,9 +219,9 @@ public class UserController {
     /**
      * 分页获取用户列表（仅管理员）
      *
-     * @param userQueryRequest
-     * @param request
-     * @return
+     * @param userQueryRequest 用户查询请求
+     * @param request          当前请求
+     * @return 分页用户信息
      */
     @PostMapping("/list/page")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -236,11 +237,12 @@ public class UserController {
     /**
      * 分页获取用户封装列表
      *
-     * @param userQueryRequest
-     * @param request
-     * @return
+     * @param userQueryRequest 用户查询请求
+     * @param request          当前请求
+     * @return 分页用户信息
      */
     @PostMapping("/list/page/vo")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Page<UserVO>> listUserVOByPage(@RequestBody UserQueryRequest userQueryRequest,
             HttpServletRequest request) {
         if (userQueryRequest == null) {
@@ -263,8 +265,8 @@ public class UserController {
     /**
      * 管理员重置用户口令（仅管理员）
      *
-     * @param resetPasswordRequest
-     * @return
+     * @param resetPasswordRequest 重置口令请求
+     * @return 是否重置成功
      */
     @PostMapping("/reset/password")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -281,8 +283,8 @@ public class UserController {
     /**
      * 管理员封禁 / 解封用户（仅管理员）
      *
-     * @param userBanRequest
-     * @return
+     * @param userBanRequest 封禁/解封请求
+     * @return 是否操作成功
      */
     @PostMapping("/ban")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -298,9 +300,9 @@ public class UserController {
     /**
      * 更新个人信息
      *
-     * @param userUpdateMyRequest
-     * @param request
-     * @return
+     * @param userUpdateMyRequest 更新个人信息请求
+     * @param request             当前请求
+     * @return 是否更新成功
      */
     @PostMapping("/update/my")
     @OperationLog(module = "user", operationType = "UPDATE", description = "用户更新个人信息")

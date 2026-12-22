@@ -26,20 +26,16 @@
         <result property="deleteTime" column="deleteTime" jdbcType="TIMESTAMP"/>
     </resultMap>
 
-    <sql id="Base_Column_List">
+    <!-- 小程序登录身份查询：故意不写 deleteTime IS NULL，用于识别已注销账号（ACCOUNT_CANCELLED 40335） -->
+    <select id="selectByMiniOpenIdIncludingDeleted"
+            resultMap="BaseResultMap">
+        SELECT
         id,userAccount,userPassword,
         userAvatar,userProfile,userRole,
         miniOpenId,unionId,mpOpenId,
         studentNo,userName,userCollege,
         userClass,userPhone,createTime,
         updateTime,deleteTime
-    </sql>
-
-    <!-- 小程序登录身份查询：故意不写 deleteTime IS NULL，用于识别已注销账号（ACCOUNT_CANCELLED 40335） -->
-    <select id="selectByMiniOpenIdIncludingDeleted"
-            resultMap="BaseResultMap">
-        SELECT
-        <include refid="Base_Column_List"/>
         FROM user
         WHERE miniOpenId = #{miniOpenId}
         LIMIT 1
@@ -48,7 +44,12 @@
     <select id="selectByUnionIdIncludingDeleted"
             resultMap="BaseResultMap">
         SELECT
-        <include refid="Base_Column_List"/>
+        id,userAccount,userPassword,
+        userAvatar,userProfile,userRole,
+        miniOpenId,unionId,mpOpenId,
+        studentNo,userName,userCollege,
+        userClass,userPhone,createTime,
+        updateTime,deleteTime
         FROM user
         WHERE unionId = #{unionId}
         LIMIT 1

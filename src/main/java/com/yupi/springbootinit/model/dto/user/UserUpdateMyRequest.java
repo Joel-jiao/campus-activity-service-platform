@@ -10,7 +10,7 @@ import java.io.Serializable;
  * 刻意不包含 userRole / userAccount / userPassword，避免用户自行提权或改密。
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @Data
 public class UserUpdateMyRequest implements Serializable {

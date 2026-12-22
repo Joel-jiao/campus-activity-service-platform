@@ -9,14 +9,13 @@ import java.util.Date;
 import java.util.List;
 
 /**
-* @description 针对表【activity_sign_up(活动报名表)】的数据库操作Mapper
-* @Entity com.yupi.springbootinit.model.entity.ActivitySignUp
-*/
+ * 针对表【activity_sign_up(活动报名表)】的数据库操作 Mapper
+ * 对应实体：com.yupi.springbootinit.model.entity.ActivitySignUp
+ */
 public interface ActivitySignUpMapper extends BaseMapper<ActivitySignUp> {
 
     /**
      * 扫描爽约候选报名 id（R4 M5 / G5）
-     *
      * 条件：报名未删且 status=1（已报名）；活动未删、endTime 非空且早于等于截止时间；
      * 不存在未删的有效签到（status IN (1,2,3)）。自定义 XML 中 MP 逻辑删除条件不自动生效，
      * 所有表均显式书写 deleteTime IS NULL。
@@ -29,7 +28,6 @@ public interface ActivitySignUpMapper extends BaseMapper<ActivitySignUp> {
 
     /**
      * 单条报名 CAS 置爽约 1 → 4（R4 M5 / G5）
-     *
      * WHERE 内置 NOT EXISTS 有效签到作为并发兜底：扫描与更新之间若签到事务提交，
      * 影响行数为 0，调用方按跳过处理。
      *

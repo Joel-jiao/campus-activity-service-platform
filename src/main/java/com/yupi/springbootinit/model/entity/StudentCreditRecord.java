@@ -16,7 +16,7 @@ import java.util.Date;
  * 与 casp_db.student_credit_record 表列一一对应（驼峰列名）。
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @TableName(value = "student_credit_record")
 @Data

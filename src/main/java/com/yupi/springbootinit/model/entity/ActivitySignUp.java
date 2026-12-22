@@ -16,7 +16,7 @@ import java.util.Date;
  * studentNo/userName/userCollege/userClass 为报名时刻快照，用户资料变更后不回填。
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @TableName(value = "activity_sign_up")
 @Data

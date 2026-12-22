@@ -10,7 +10,7 @@ import javax.annotation.Resource;
  * Cos 操作测试
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @SpringBootTest
 @Disabled("COS 为占位配置（accessKey 为 xxx），无有效密钥；待 R9 接入真机环境后恢复为集成测试")

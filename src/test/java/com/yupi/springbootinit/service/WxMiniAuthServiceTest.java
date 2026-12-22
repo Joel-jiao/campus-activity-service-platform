@@ -570,6 +570,51 @@ class WxMiniAuthServiceTest {
         Assertions.assertEquals(0, r8Active);
     }
 
+    @Test
+    void wt13_boundUserRejectsRebind() {
+        // F6 D-6（OBS-F5-02）：已绑定用户再 bind 另一学号必须被拒 40334，原账号不被软删/改绑
+        String accountA = "r8stA" + System.nanoTime();
+        String studentNoA = "r8noA" + System.nanoTime();
+        String accountB = "r8stB" + System.nanoTime();
+        String studentNoB = "r8noB" + System.nanoTime();
+        String rawPwd = "R8Pass12345";
+        User studentA = createUserFixture(accountA, null, null, studentNoA, "user");
+        User studentB = createUserFixture(accountB, null, null, studentNoB, "user");
+
+        String openId = uid("r8openid");
+        WxMiniLoginVO loginVO = login(openId, null);
+        Long placeholderId = loginVO.getUserId();
+        String token = loginVO.getLoginToken();
+
+        WxMiniBindRequest bindA = new WxMiniBindRequest();
+        bindA.setStudentNo(studentNoA);
+        bindA.setPassword(rawPwd);
+        WxMiniBindVO bindVO = wxMiniAuthService.bind(bindA, token);
+        Assertions.assertEquals(studentA.getId(), bindVO.getUserId());
+
+        // 已绑定会话再绑定 B：拒绝 40334
+        WxMiniBindRequest bindB = new WxMiniBindRequest();
+        bindB.setStudentNo(studentNoB);
+        bindB.setPassword(rawPwd);
+        assertBiz(() -> wxMiniAuthService.bind(bindB, token), ErrorCode.WX_ACCOUNT_BOUND);
+
+        // 原绑定账号 A：活跃且 openid 未变
+        Assertions.assertNull(queryDate("SELECT deleteTime FROM user WHERE id = ?", studentA.getId()));
+        Assertions.assertEquals(openId, queryStr("SELECT miniOpenId FROM user WHERE id = ?", studentA.getId()));
+        // 目标账号 B：活跃且未写入 openid
+        Assertions.assertNull(queryDate("SELECT deleteTime FROM user WHERE id = ?", studentB.getId()));
+        Assertions.assertNull(queryStr("SELECT miniOpenId FROM user WHERE id = ?", studentB.getId()));
+        // 占位账号仍保持合并后的逻辑删除状态
+        Assertions.assertNotNull(queryDate("SELECT deleteTime FROM user WHERE id = ?", placeholderId));
+        // token/session 仍指向 A
+        Assertions.assertEquals(String.valueOf(studentA.getId()),
+                stringRedisTemplate.opsForValue().get("casp:auth:token:" + token));
+        WxSession session = wxSessionCache.get(token);
+        Assertions.assertNotNull(session);
+        Assertions.assertEquals(studentA.getId(), session.getUserId());
+        Assertions.assertEquals(openId, session.getOpenId());
+    }
+
     // ---------------- helpers ----------------
 
     private WxMiniLoginVO login(String openId, String unionId) {

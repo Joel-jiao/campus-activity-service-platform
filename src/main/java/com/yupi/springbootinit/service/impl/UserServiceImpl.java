@@ -38,7 +38,7 @@ import static com.yupi.springbootinit.constant.UserConstant.USER_LOGIN_STATE;
  * 用户服务实现
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @Service
 @Slf4j
@@ -189,8 +189,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     /**
      * 获取当前登录用户（双通道：token 优先，session 兜底）
      *
-     * @param request
-     * @return
+     * @param request 当前请求
+     * @return 当前登录用户
      */
     @Override
     public User getLoginUser(HttpServletRequest request) {
@@ -207,8 +207,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     /**
      * 获取当前登录用户（允许未登录）
      *
-     * @param request
-     * @return
+     * @param request 当前请求
+     * @return 当前登录用户，未登录时返回 null
      */
     @Override
     public User getLoginUserPermitNull(HttpServletRequest request) {
@@ -281,8 +281,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     /**
      * 是否为管理员
      *
-     * @param request
-     * @return
+     * @param request 当前请求
+     * @return 是否为管理员
      */
     @Override
     public boolean isAdmin(HttpServletRequest request) {
@@ -298,7 +298,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     /**
      * 用户注销
      *
-     * @param request
+     * @param request 当前请求
+     * @return 是否注销成功
      */
     @Override
     public boolean userLogout(HttpServletRequest request) {

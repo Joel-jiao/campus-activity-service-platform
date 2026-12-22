@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
  * 与 student_credit_record.creditType 列注释一致：second_class / comprehensive / volunteer
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 public enum CreditTypeEnum {
 

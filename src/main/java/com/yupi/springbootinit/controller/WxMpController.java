@@ -27,7 +27,7 @@ import java.util.Collections;
  * 微信公众号相关接口
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  **/
 @RestController
 @RequestMapping("/")

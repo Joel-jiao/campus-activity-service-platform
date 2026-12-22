@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
  * 与 activity_check_in.status 列注释一致：1-正常 2-迟到 3-补签 4-无效
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 public enum CheckInStatusEnum {
 

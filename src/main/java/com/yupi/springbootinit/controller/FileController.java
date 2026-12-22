@@ -13,6 +13,7 @@ import com.yupi.springbootinit.model.enums.FileUploadBizEnum;
 import com.yupi.springbootinit.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -28,7 +29,7 @@ import java.util.Arrays;
  * 文件接口
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @RestController
 @RequestMapping("/file")
@@ -40,6 +41,12 @@ public class FileController {
 
     @Resource
     private CosManager cosManager;
+
+    /**
+     * COS 访问域名（F6 D-5：env CASP_COS_HOST 覆盖，dev 默认 https://yupi.icu）
+     */
+    @Value("${casp.cos.host:https://yupi.icu}")
+    private String cosHost;
 
     /**
      * 文件上传
@@ -69,8 +76,8 @@ public class FileController {
             file = File.createTempFile(filepath, null);
             multipartFile.transferTo(file);
             cosManager.putObject(filepath, file);
-            // 返回可访问地址
-            return ResultUtils.success(FileConstant.COS_HOST + filepath);
+            // 返回可访问地址（F6 D-5：域名可配置）
+            return ResultUtils.success(cosHost + filepath);
         } catch (Exception e) {
             log.error("file upload error, filepath = " + filepath, e);
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "上传失败");

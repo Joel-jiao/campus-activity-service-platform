@@ -27,7 +27,7 @@ import java.util.TimeZone;
  * 日期格式只在此处配置，禁止同时在 application.yml 中配置 spring.jackson.date-format。
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @JsonComponent
 public class JsonConfig {

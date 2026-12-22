@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
  * （R6/M7 追加 checkIn 签到通知、credit 学分通知，既有四值保持不变）
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 public enum NotifyTypeEnum {
 
@@ -36,7 +36,7 @@ public enum NotifyTypeEnum {
     /**
      * 获取值列表
      *
-     * @return
+     * @return 全部枚举值
      */
     public static List<String> getValues() {
         return Arrays.stream(values()).map(item -> item.value).collect(Collectors.toList());
@@ -45,8 +45,8 @@ public enum NotifyTypeEnum {
     /**
      * 根据 value 获取枚举
      *
-     * @param value
-     * @return
+     * @param value 枚举值
+     * @return 对应枚举，未匹配时返回 null
      */
     public static NotifyTypeEnum getEnumByValue(String value) {
         if (ObjectUtils.isEmpty(value)) {

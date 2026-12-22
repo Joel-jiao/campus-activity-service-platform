@@ -11,7 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * 仅引入 spring-security-crypto 的 BCrypt 能力，不启用 Spring Security 过滤器链。
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @Configuration
 public class PasswordEncoderConfig {

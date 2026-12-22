@@ -16,7 +16,7 @@ import java.util.Date;
  * 注意：userName 语义为「姓名」，不是昵称。
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 @TableName(value = "user")
 @Data

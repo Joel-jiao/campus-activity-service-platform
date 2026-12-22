@@ -204,6 +204,14 @@ public class WxMiniAuthServiceImpl implements WxMiniAuthService {
         if (currentUserId.equals(targetUserId) && openId.equals(target.getMiniOpenId())) {
             return new WxMiniBindVO(targetUserId);
         }
+        // F6 D-6（OBS-F5-02）：当前用户已绑定（已有提交人身份）时禁止再绑定其他账号，避免原账号被软删/改绑；
+        // 微信登录自动创建的临时占位账号（wx_ 前缀且未绑定学号）仍允许首次绑定走 mergeBind 合并
+        if (!currentUserId.equals(targetUserId)
+                && (StringUtils.isNotBlank(currentUser.getStudentNo())
+                        || (StringUtils.isNotBlank(currentUser.getMiniOpenId())
+                                && !isWxTempAccount(currentUser)))) {
+            throw new BusinessException(ErrorCode.WX_ACCOUNT_BOUND);
+        }
         if (StringUtils.isNotBlank(target.getMiniOpenId()) && !openId.equals(target.getMiniOpenId())) {
             throw new BusinessException(ErrorCode.STUDENT_NO_BOUND);
         }
@@ -401,6 +409,14 @@ public class WxMiniAuthServiceImpl implements WxMiniAuthService {
         vo.setNeedPhone(StringUtils.isBlank(user.getUserPhone()));
         vo.setUserInfo(userVO);
         return vo;
+    }
+
+    /**
+     * 是否为微信登录自动创建的临时占位账号（wx_ 前缀且尚未绑定学号）
+     */
+    private boolean isWxTempAccount(User user) {
+        return StringUtils.startsWith(user.getUserAccount(), "wx_")
+                && StringUtils.isBlank(user.getStudentNo());
     }
 
     private void recordBindFailure(String failKey) {
