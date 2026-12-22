@@ -7,6 +7,11 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+### 仓库清理（本地运行产物/IDE 私有配置不入库） ###
+dump.rdb
+.DS_Store
+caspUniapp/project.private.config.json
+
 ### STS ###
 .apt_generated
 .classpath

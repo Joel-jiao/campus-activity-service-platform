@@ -1,181 +1,59 @@
-# SpringBoot 项目初始模板
+# 校园活动服务平台（campus-activity-service-platform）
 
-> 作者：[程序员鱼皮](https://github.com/liyupi)
-> 仅分享于 [编程导航知识星球](https://yupi.icu)
+面向高校的活动发布、报名、签到、评价、学分与通知一体化平台，包含 Spring Boot 后端与 uni-app（H5 + 微信小程序）前端。
 
-基于 Java SpringBoot 的项目初始模板，整合了常用框架和主流业务的示例代码。
+## 技术栈
 
-只需 1 分钟即可完成内容网站的后端！！！大家还可以在此基础上快速开发自己的项目。
+- 后端：JDK 1.8 · Spring Boot 2.7.2 · MyBatis-Plus 3.5.2 · MySQL 8 · Redis 5 · Knife4j（Swagger 2.0）· EasyExcel · 腾讯云 COS
+- 前端：uni-app（Vue 3 + TypeScript + Vite），H5 与微信小程序双端共用代码
 
-[toc]
-
-## 模板特点
-
-### 主流框架 & 特性
-
-- Spring Boot 2.7.x（贼新）
-- Spring MVC
-- MyBatis + MyBatis Plus 数据访问（开启分页）
-- Spring Boot 调试工具和项目处理器
-- Spring AOP 切面编程
-- Spring Scheduler 定时任务
-- Spring 事务注解
-
-### 数据存储
-
-- MySQL 数据库
-- Redis 内存数据库
-- Elasticsearch 搜索引擎
-- 腾讯云 COS 对象存储
-
-### 工具类
-
-- Easy Excel 表格处理
-- Hutool 工具库
-- Apache Commons Lang3 工具类
-- Lombok 注解
-
-### 业务特性
-
-- 业务代码生成器（支持自动生成 Service、Controller、数据模型代码）
-- Spring Session Redis 分布式登录
-- 全局请求响应拦截器（记录日志）
-- 全局异常处理器
-- 自定义错误码
-- 封装通用响应类
-- Swagger + Knife4j 接口文档
-- 自定义权限注解 + 全局校验
-- 全局跨域处理
-- 长整数丢失精度解决
-- 多环境配置
-
-
-## 业务功能
-
-- 提供示例 SQL（用户、帖子、帖子点赞、帖子收藏表）
-- 用户登录、注册、注销、更新、检索、权限管理
-- 帖子创建、删除、编辑、更新、数据库检索、ES 灵活检索
-- 帖子点赞、取消点赞
-- 帖子收藏、取消收藏、检索已收藏帖子
-- 帖子全量同步 ES、增量同步 ES 定时任务
-- 支持微信开放平台登录
-- 支持微信公众号订阅、收发消息、设置菜单
-- 支持分业务的文件上传
-
-### 单元测试
-
-- JUnit5 单元测试
-- 示例单元测试类
-
-### 架构设计
-
-- 合理分层
-
-
-## 快速上手
-
-> 所有需要修改的地方鱼皮都标记了 `todo`，便于大家找到修改的位置~
-
-### MySQL 数据库
-
-1）修改 `application.yml` 的数据库配置为你自己的：
-
-```yml
-spring:
-  datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/my_db
-    username: root
-    password: 123456
-```
-
-2）执行 `sql/create_table.sql` 中的数据库语句，自动创建库表
-
-3）启动项目，访问 `http://localhost:8101/api/doc.html` 即可打开接口文档，不需要写前端就能在线调试接口了~
-
-![](doc/swagger.png)
-
-### Redis 分布式登录
-
-1）修改 `application.yml` 的 Redis 配置为你自己的：
-
-```yml
-spring:
-  redis:
-    database: 1
-    host: localhost
-    port: 6379
-    timeout: 5000
-    password: 123456
-```
-
-2）修改 `application.yml` 中的 session 存储方式：
-
-```yml
-spring:
-  session:
-    store-type: redis
-```
-
-3）移除 `MainApplication` 类开头 `@SpringBootApplication` 注解内的 exclude 参数：
-
-修改前：
-
-```java
-@SpringBootApplication(exclude = {RedisAutoConfiguration.class})
-```
-
-修改后：
-
-
-```java
-@SpringBootApplication
-```
-
-### Elasticsearch 搜索引擎
-
-1）修改 `application.yml` 的 Elasticsearch 配置为你自己的：
-
-```yml
-spring:
-  elasticsearch:
-    uris: http://localhost:9200
-    username: root
-    password: 123456
-```
-
-2）复制 `sql/post_es_mapping.json` 文件中的内容，通过调用 Elasticsearch 的接口或者 Kibana Dev Tools 来创建索引（相当于数据库建表）
+## 目录结构
 
 ```
-PUT post_v1
-{
- 参数见 sql/post_es_mapping.json 文件
-}
+src/                     后端源码（controller / service / mapper / model / job / aop / config）
+src/test/                后端测试
+src/main/resources/      配置（application*.yml）与 Mapper XML
+sql/create_table.sql     表结构归档（禁止在共享/生产库直接执行）
+caspUniapp/              前端 uni-app 工程（src/pages 学生端、src/pages-admin 发起人/管理端分包）
+doc/                     阶段三件套（plan / task / build）与开发文档
+plan.md                  项目总体方案与进度看板
+target/                  构建产物与阶段取证（本地目录，不入库）
 ```
 
-这步不会操作的话需要补充下 Elasticsearch 的知识，或者自行百度一下~
+## 本地运行
 
-3）开启同步任务，将数据库的帖子同步到 Elasticsearch
+后端（dev 默认端口 `8101`，context-path `/api`，依赖本机 MySQL 3306 与 Redis 6379）：
 
-找到 job 目录下的 `FullSyncPostToEs` 和 `IncSyncPostToEs` 文件，取消掉 `@Component` 注解的注释，再次执行程序即可触发同步：
-
-```java
-// todo 取消注释开启任务
-//@Component
+```bash
+export JAVA_HOME="C:\Users\joel\.jdks\corretto-1.8.0_514"
+./mvnw.cmd test
+./mvnw.cmd package -DskipTests
+java -jar target/springboot-init-0.0.1-SNAPSHOT.jar
 ```
 
-### 业务代码生成器
+生产环境凭据均通过环境变量注入（数据库、Redis、COS、签到码密钥、Knife4j、微信小程序等），缺失时启动 fail-fast，详见 `target/fx-http/F6-release-checklist.md` 与 `plan.md`。
 
-支持自动生成 Service、Controller、数据模型代码，配合 MyBatisX 插件，可以快速开发增删改查等实用基础功能。
+前端（`caspUniapp/`）：
 
-找到 `generate.CodeGenerator` 类，修改生成参数和生成路径，并且支持注释掉不需要的生成逻辑，然后运行即可。
-
+```bash
+npm install
+npm run dev:h5          # H5 开发
+npm run dev:mp-weixin   # 微信小程序开发（需微信开发者工具）
+npm run type-check
+npm run build:h5
+npm run build:mp-weixin
+npm run gen:api         # 由后端 /api/v2/api-docs 重新生成接口类型
 ```
-// 指定生成参数
-String packageName = "com.yupi.springbootinit";
-String dataName = "用户评论";
-String dataKey = "userComment";
-String upperDataKey = "UserComment";
-```
 
-生成代码后，可以移动到实际项目中，并且按照 `// todo` 注释的提示来针对自己的业务需求进行修改。
+## 文档
+
+- 总体方案与进度看板：[plan.md](plan.md)
+- 前端开发文档（接口事实、鉴权、生成器、页面口径）：[doc/2026-12-18/前端开发文档.md](doc/2026-12-18/前端开发文档.md)
+- 阶段交付记录：`doc/<yyyy-MM-dd>/`（命名 `<阶段>-<主题>-<HH-mm-ss>-{plan,task,build}.md`）
+- 上线检查单与发布回滚记录：`target/fx-http/F6-release-checklist.md`、`target/fx-http/F6-release-rollback-record.md`
+
+## 项目约束
+
+- 零 DDL：表结构以 `sql/create_table.sql` 与真实库为准，禁止在共享/生产库执行建表脚本。
+- 零物理删除：数据清理只走逻辑删除（`deleteTime`）。
+- 凭据不入库：密钥、token、口令只通过环境变量注入，不写入仓库、日志或证据文件。
