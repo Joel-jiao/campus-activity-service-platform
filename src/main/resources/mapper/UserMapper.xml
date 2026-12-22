@@ -34,4 +34,23 @@
         userClass,userPhone,createTime,
         updateTime,deleteTime
     </sql>
+
+    <!-- 小程序登录身份查询：故意不写 deleteTime IS NULL，用于识别已注销账号（ACCOUNT_CANCELLED 40335） -->
+    <select id="selectByMiniOpenIdIncludingDeleted"
+            resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM user
+        WHERE miniOpenId = #{miniOpenId}
+        LIMIT 1
+    </select>
+
+    <select id="selectByUnionIdIncludingDeleted"
+            resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM user
+        WHERE unionId = #{unionId}
+        LIMIT 1
+    </select>
 </mapper>

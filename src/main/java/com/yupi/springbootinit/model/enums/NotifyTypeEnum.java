@@ -9,7 +9,8 @@ import java.util.stream.Collectors;
 /**
  * 站内通知类型枚举
  * <p>
- * 与 notification.notifyType 列注释一致：system / activity / audit / signUp
+ * 与 notification.notifyType 列注释一致：system / activity / audit / signUp / checkIn / credit
+ * （R6/M7 追加 checkIn 签到通知、credit 学分通知，既有四值保持不变）
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
  * @from <a href="https://yupi.icu">编程导航知识星球</a>
@@ -19,7 +20,9 @@ public enum NotifyTypeEnum {
     SYSTEM("系统", "system"),
     ACTIVITY("活动动态", "activity"),
     AUDIT("审核结果", "audit"),
-    SIGN_UP("报名结果", "signUp");
+    SIGN_UP("报名结果", "signUp"),
+    CHECK_IN("签到通知", "checkIn"),
+    CREDIT("学分通知", "credit");
 
     private final String text;
 

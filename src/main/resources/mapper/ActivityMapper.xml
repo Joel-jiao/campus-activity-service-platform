@@ -29,4 +29,40 @@
           AND currentParticipants &gt; 0
     </update>
 
+    <!-- R2 管理端对账：按有效报名记录重算 currentParticipants（C8：0 待审占名额 + 1 已报名 + 3 已签到） -->
+    <update id="recountParticipants">
+        UPDATE activity
+        SET currentParticipants = (
+                SELECT COUNT(1)
+                FROM activity_sign_up s
+                WHERE s.activityId = activity.id
+                  AND s.deleteTime IS NULL
+                  AND s.status IN (0, 1, 3)
+            ),
+            updateTime = NOW()
+        WHERE id = #{activityId}
+          AND deleteTime IS NULL
+    </update>
+
+    <!-- R5 学分发放：主键当前读 + FOR UPDATE 行级 X 锁（R5 D-2）；显式列，禁止 SELECT *（agent.md §6.4） -->
+    <select id="selectIdForUpdate" resultType="com.yupi.springbootinit.model.entity.Activity">
+        SELECT id, organizerId, credit
+        FROM activity
+        WHERE id = #{id}
+          AND deleteTime IS NULL
+        FOR UPDATE
+    </select>
+
+    <!-- R7 M9 / G8：看板趋势，窗口内按日统计新建有效活动数；单表无 JOIN，显式 deleteTime IS NULL -->
+    <select id="countDailyCreated" resultType="com.yupi.springbootinit.model.vo.TrendVO">
+        SELECT DATE_FORMAT(createTime, '%Y-%m-%d') AS date,
+               COUNT(*) AS activityCount
+        FROM activity
+        WHERE deleteTime IS NULL
+          AND createTime &gt;= #{startTime}
+          AND createTime &lt; #{endTime}
+        GROUP BY DATE_FORMAT(createTime, '%Y-%m-%d')
+        ORDER BY DATE_FORMAT(createTime, '%Y-%m-%d') ASC
+    </select>
+
 </mapper>

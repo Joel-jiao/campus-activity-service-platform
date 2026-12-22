@@ -13,25 +13,30 @@ spring:
       matching-strategy: ant_path_matcher
   # session 配置
   session:
-    # todo 取消注释开启分布式 session（须先配置 Redis）
-    # store-type: redis
+    # 显式关闭 Redis 会话存储：spring-session-data-redis 在 classpath 上时 Boot 会自动选中 Redis 存储，
+    # 那会让 Web 登录态强依赖 Redis（Redis 故障即全站 500）。Redis 只承载 loginToken 与 session_key。
+    store-type: none
     # 30 天过期
     timeout: 2592000
   # 数据库配置
   # todo 需替换配置
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/casp_db
-    username: root
-    password: password
-  # Redis 配置
-  # todo 需替换配置，然后取消注释
-#  redis:
-#    database: 1
-#    host: localhost
-#    port: 6379
-#    timeout: 5000
-#    password: 123456
+    url: ${CASP_DB_URL:jdbc:mysql://localhost:3306/casp_db}
+    username: ${CASP_DB_USERNAME:root}
+    password: ${CASP_DB_PASSWORD:password}
+  # Redis 配置（token 通道与 session_key 缓存；database 2 与业务缓存分库，避免误删）
+  redis:
+    database: 2
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
   # Elasticsearch 配置
   # todo 需替换配置，然后取消注释
 #  elasticsearch:
@@ -83,14 +88,17 @@ wx:
   open:
     appId: xxx
     appSecret: xxx
-# 对象存储
-# todo 需替换配置
+  # 微信小程序（appid/secret 统一由环境变量注入，禁止明文入库）
+  miniapp:
+    appid: ${WX_MINI_APPID:}
+    secret: ${WX_MINI_SECRET:}
+# 对象存储（凭据由环境变量注入；dev 保留本地占位 xxx 便于启动，禁止写入真实凭据）
 cos:
   client:
-    accessKey: xxx
-    secretKey: xxx
-    region: xxx
-    bucket: xxx
+    accessKey: ${CASP_COS_ACCESS_KEY:xxx}
+    secretKey: ${CASP_COS_SECRET_KEY:xxx}
+    region: ${CASP_COS_REGION:xxx}
+    bucket: ${CASP_COS_BUCKET:xxx}
 # 接口文档配置
 knife4j:
   enable: true
@@ -102,3 +110,20 @@ knife4j:
         api-rule: package
         api-rule-resources:
           - com.yupi.springbootinit.controller
+# 平台自有配置
+casp:
+  wx:
+    # 小程序登录灰度开关，false 时 /wx/** 全部拒绝（R8 使用）
+    enabled: false
+    # loginToken 有效期（秒），与 casp:auth:token:{token} 的 TTL 一致
+    token-ttl: 604800
+    # session_key 缓存有效期（秒）
+    session-key-ttl: 7200
+    # 登录 code 防重放窗口（秒）
+    login-code-ttl: 300
+    # 绑定学号密码错误最大次数（10 分钟内）
+    bind-max-fail: 5
+    # 绑定失败限流锁定时间（秒）
+    bind-lock-ttl: 600
+    # 桩模式（仅自动化测试/HTTP 取证使用；生产必须 false，R9 检查项 TD-21）
+    stub-enabled: false

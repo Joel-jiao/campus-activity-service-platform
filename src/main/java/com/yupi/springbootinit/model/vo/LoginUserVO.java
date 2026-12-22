@@ -71,5 +71,12 @@ public class LoginUserVO implements Serializable {
      */
     private Date updateTime;
 
+    /**
+     * 登录 token（双通道鉴权使用；客户端后续请求放入 X-Login-Token 请求头）
+     * <p>
+     * 仅登录接口返回，其余查询接口不填充。
+     */
+    private String loginToken;
+
     private static final long serialVersionUID = 1L;
 }

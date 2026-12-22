@@ -4,24 +4,28 @@
 server:
   port: 8101
 spring:
-  # 数据库配置
-  # todo 需替换配置
+  # 数据库配置（凭据仅由环境变量注入，禁止明文写死）
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/my_db
-    username: root
-    password: 123456
+    url: ${CASP_DB_URL}
+    username: ${CASP_DB_USERNAME}
+    password: ${CASP_DB_PASSWORD}
   # Redis 配置
-  # todo 需替换配置
   redis:
-    database: 1
-    host: localhost
-    port: 6379
+    database: ${CASP_REDIS_DATABASE:1}
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
     timeout: 5000
-    password: 123456
+    password: ${REDIS_PASSWORD:}
   # Elasticsearch 配置
-  # todo 需替换配置
   elasticsearch:
-    uris: http://localhost:9200
-    username: root
-    password: 123456
+    uris: ${CASP_ES_URIS:http://localhost:9200}
+    username: ${CASP_ES_USERNAME:}
+    password: ${CASP_ES_PASSWORD:}
+# 对象存储（测试环境凭据仅由环境变量注入，无默认值）
+cos:
+  client:
+    accessKey: ${CASP_COS_ACCESS_KEY}
+    secretKey: ${CASP_COS_SECRET_KEY}
+    region: ${CASP_COS_REGION}
+    bucket: ${CASP_COS_BUCKET}

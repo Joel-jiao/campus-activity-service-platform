@@ -2,6 +2,7 @@ package com.yupi.springbootinit.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yupi.springbootinit.annotation.AuthCheck;
+import com.yupi.springbootinit.annotation.OperationLog;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.DeleteRequest;
 import com.yupi.springbootinit.common.ErrorCode;
@@ -50,6 +51,7 @@ public class UserController {
      * @return
      */
     @PostMapping("/register")
+    @OperationLog(module = "user", operationType = "CREATE", description = "用户注册")
     public BaseResponse<Long> userRegister(@RequestBody UserRegisterRequest userRegisterRequest) {
         if (userRegisterRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -72,6 +74,7 @@ public class UserController {
      * @return
      */
     @PostMapping("/login")
+    @OperationLog(module = "user", operationType = "LOGIN", description = "用户登录")
     public BaseResponse<LoginUserVO> userLogin(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest request) {
         if (userLoginRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -92,6 +95,7 @@ public class UserController {
      * @return
      */
     @PostMapping("/logout")
+    @OperationLog(module = "user", operationType = "LOGOUT", description = "用户注销")
     public BaseResponse<Boolean> userLogout(HttpServletRequest request) {
         if (request == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -125,6 +129,7 @@ public class UserController {
      */
     @PostMapping("/add")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @OperationLog(module = "user", operationType = "CREATE", description = "管理员创建用户")
     public BaseResponse<Long> addUser(@RequestBody UserAddRequest userAddRequest, HttpServletRequest request) {
         if (userAddRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -147,6 +152,7 @@ public class UserController {
      */
     @PostMapping("/delete")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @OperationLog(module = "user", operationType = "DELETE", description = "管理员删除用户")
     public BaseResponse<Boolean> deleteUser(@RequestBody DeleteRequest deleteRequest, HttpServletRequest request) {
         if (deleteRequest == null || deleteRequest.getId() <= 0) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -164,6 +170,7 @@ public class UserController {
      */
     @PostMapping("/update")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @OperationLog(module = "user", operationType = "UPDATE", description = "管理员更新用户")
     public BaseResponse<Boolean> updateUser(@RequestBody UserUpdateRequest userUpdateRequest,
             HttpServletRequest request) {
         if (userUpdateRequest == null || userUpdateRequest.getId() == null) {
@@ -254,6 +261,41 @@ public class UserController {
     // endregion
 
     /**
+     * 管理员重置用户口令（仅管理员）
+     *
+     * @param resetPasswordRequest
+     * @return
+     */
+    @PostMapping("/reset/password")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @OperationLog(module = "user", operationType = "UPDATE", description = "管理员重置用户口令（隐藏敏感参数）")
+    public BaseResponse<Boolean> resetPassword(@RequestBody ResetPasswordRequest resetPasswordRequest) {
+        if (resetPasswordRequest == null || resetPasswordRequest.getId() == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        boolean result = userService.resetPassword(resetPasswordRequest.getId(),
+                resetPasswordRequest.getUserPassword());
+        return ResultUtils.success(result);
+    }
+
+    /**
+     * 管理员封禁 / 解封用户（仅管理员）
+     *
+     * @param userBanRequest
+     * @return
+     */
+    @PostMapping("/ban")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @OperationLog(module = "user", operationType = "UPDATE", description = "管理员封禁/解封用户")
+    public BaseResponse<Boolean> banUser(@RequestBody UserBanRequest userBanRequest) {
+        if (userBanRequest == null || userBanRequest.getId() == null || userBanRequest.getBanned() == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        boolean result = userService.updateUserBan(userBanRequest.getId(), userBanRequest.getBanned());
+        return ResultUtils.success(result);
+    }
+
+    /**
      * 更新个人信息
      *
      * @param userUpdateMyRequest
@@ -261,6 +303,7 @@ public class UserController {
      * @return
      */
     @PostMapping("/update/my")
+    @OperationLog(module = "user", operationType = "UPDATE", description = "用户更新个人信息")
     public BaseResponse<Boolean> updateMyUser(@RequestBody UserUpdateMyRequest userUpdateMyRequest,
             HttpServletRequest request) {
         if (userUpdateMyRequest == null) {

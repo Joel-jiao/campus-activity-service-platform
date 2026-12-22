@@ -4,10 +4,15 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.yupi.springbootinit.aop.LoginTokenInterceptor;
+import com.yupi.springbootinit.cache.LoginTokenManager;
+import com.yupi.springbootinit.cache.WxSessionCache;
 import com.yupi.springbootinit.common.ErrorCode;
 import com.yupi.springbootinit.constant.CommonConstant;
 import com.yupi.springbootinit.exception.BusinessException;
+import com.yupi.springbootinit.exception.ThrowUtils;
 import com.yupi.springbootinit.mapper.UserMapper;
+import com.yupi.springbootinit.model.context.UserContext;
 import com.yupi.springbootinit.model.dto.user.UserQueryRequest;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.enums.UserRoleEnum;
@@ -52,6 +57,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Resource
     private PasswordEncoder passwordEncoder;
+
+    @Resource
+    private LoginTokenManager loginTokenManager;
+
+    @Resource
+    private WxSessionCache wxSessionCache;
 
     @Override
     public long userRegister(String userAccount, String userPassword, String checkPassword) {
@@ -105,7 +116,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("userAccount", userAccount);
         User user = this.baseMapper.selectOne(queryWrapper);
-        if (user == null || !matchesPassword(user, userPassword)) {
+        if (user == null || !matchesLoginPassword(user, userPassword)) {
             log.info("user login failed, userAccount cannot match userPassword");
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户不存在或密码错误");
         }
@@ -113,9 +124,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (UserRoleEnum.BAN.getValue().equals(user.getUserRole())) {
             throw new BusinessException(ErrorCode.FORBIDDEN_ERROR, "该用户已被封，禁止登录");
         }
-        // 3. 记录用户的登录态
+        // 3. 记录用户的登录态：session 通道保持不变（老前端只带 cookie 仍可用）
         request.getSession().setAttribute(USER_LOGIN_STATE, user);
-        return this.getLoginUserVO(user);
+        // 4. 签发 token，供小程序/H5 走 header 通道（同一请求中 token 优先于 session）
+        LoginUserVO loginUserVO = this.getLoginUserVO(user);
+        loginUserVO.setLoginToken(loginTokenManager.createToken(user.getId()));
+        return loginUserVO;
     }
 
     /**
@@ -127,7 +141,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
      * @param rawPassword   明文口令
      * @return 是否匹配
      */
-    private boolean matchesPassword(User user, String rawPassword) {
+    @Override
+    public boolean matchesLoginPassword(User user, String rawPassword) {
         String encryptedPassword = user.getUserPassword();
         if (StringUtils.isBlank(encryptedPassword)) {
             return false;
@@ -172,22 +187,17 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     /**
-     * 获取当前登录用户
+     * 获取当前登录用户（双通道：token 优先，session 兜底）
      *
      * @param request
      * @return
      */
     @Override
     public User getLoginUser(HttpServletRequest request) {
-        // 先判断是否已登录
-        Object userObj = request.getSession().getAttribute(USER_LOGIN_STATE);
-        User currentUser = (User) userObj;
-        if (currentUser == null || currentUser.getId() == null) {
-            throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR);
+        User currentUser = resolveTokenUser(request);
+        if (currentUser == null) {
+            currentUser = resolveSessionUser(request);
         }
-        // 从数据库查询（追求性能的话可以注释，直接走缓存）
-        long userId = currentUser.getId();
-        currentUser = this.getById(userId);
         if (currentUser == null) {
             throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR);
         }
@@ -202,15 +212,70 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
      */
     @Override
     public User getLoginUserPermitNull(HttpServletRequest request) {
-        // 先判断是否已登录
-        Object userObj = request.getSession().getAttribute(USER_LOGIN_STATE);
-        User currentUser = (User) userObj;
-        if (currentUser == null || currentUser.getId() == null) {
+        User currentUser = resolveTokenUser(request);
+        if (currentUser == null) {
+            currentUser = resolveSessionUser(request);
+        }
+        return currentUser;
+    }
+
+    /**
+     * token 通道：拦截器已解析时直接复用 {@link UserContext}，避免重复访问 Redis
+     *
+     * @param request 请求
+     * @return 用户；token 不存在时返回 null
+     */
+    private User resolveTokenUser(HttpServletRequest request) {
+        Long tokenUserId = UserContext.getUserId();
+        if (tokenUserId == null) {
+            try {
+                tokenUserId = loginTokenManager.getUserId(request.getHeader(LoginTokenInterceptor.LOGIN_TOKEN_HEADER));
+            } catch (Exception e) {
+                // Redis 不可用：token 通道快速失败并返回结构化错误，不降级为"放行"（避免鉴权被绕过）
+                log.error("login token channel unavailable: {}", e.getMessage());
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "登录服务暂不可用，请稍后重试");
+            }
+        }
+        if (tokenUserId == null) {
             return null;
         }
-        // 从数据库查询（追求性能的话可以注释，直接走缓存）
-        long userId = currentUser.getId();
-        return this.getById(userId);
+        User user = this.getById(tokenUserId);
+        if (user == null) {
+            throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR);
+        }
+        checkLoginable(user);
+        return user;
+    }
+
+    /**
+     * session 通道：保持改造前的行为，仅新增封禁校验
+     *
+     * @param request 请求
+     * @return 用户；未登录或已被删除时返回 null
+     */
+    private User resolveSessionUser(HttpServletRequest request) {
+        Object userObj = request.getSession().getAttribute(USER_LOGIN_STATE);
+        User sessionUser = (User) userObj;
+        if (sessionUser == null || sessionUser.getId() == null) {
+            return null;
+        }
+        User user = this.getById(sessionUser.getId());
+        if (user == null) {
+            return null;
+        }
+        checkLoginable(user);
+        return user;
+    }
+
+    /**
+     * 登录态可用性校验：token 通道不经过 {@code @AuthCheck}，封禁必须在取用户时拦截
+     *
+     * @param user 用户
+     */
+    private void checkLoginable(User user) {
+        if (UserRoleEnum.BAN.getValue().equals(user.getUserRole())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN_ERROR, "该用户已被封，禁止访问");
+        }
     }
 
     /**
@@ -221,10 +286,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
      */
     @Override
     public boolean isAdmin(HttpServletRequest request) {
-        // 仅管理员可查询
-        Object userObj = request.getSession().getAttribute(USER_LOGIN_STATE);
-        User user = (User) userObj;
-        return isAdmin(user);
+        // 双通道兼容（token 优先，session 兜底），修复仅读 session 导致 token 通道失效的问题（TD-15）
+        return isAdmin(getLoginUserPermitNull(request));
     }
 
     @Override
@@ -239,11 +302,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
      */
     @Override
     public boolean userLogout(HttpServletRequest request) {
-        if (request.getSession().getAttribute(USER_LOGIN_STATE) == null) {
-            throw new BusinessException(ErrorCode.OPERATION_ERROR, "未登录");
+        String token = request.getHeader(LoginTokenInterceptor.LOGIN_TOKEN_HEADER);
+        Object userObj = request.getSession().getAttribute(USER_LOGIN_STATE);
+        if (userObj == null && StringUtils.isBlank(token)) {
+            throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR);
         }
-        // 移除登录态
+        // 双通道同时失效：session 属性 + Redis token + 小程序会话缓存 + 线程上下文
         request.getSession().removeAttribute(USER_LOGIN_STATE);
+        loginTokenManager.removeToken(token);
+        wxSessionCache.remove(token);
+        UserContext.clear();
         return true;
     }
 
@@ -303,5 +371,59 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         queryWrapper.orderBy(SqlUtils.validSortField(sortField), sortOrder.equals(CommonConstant.SORT_ORDER_ASC),
                 sortField);
         return queryWrapper;
+    }
+
+    @Override
+    public boolean resetPassword(Long userId, String rawPassword) {
+        if (userId == null || userId <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户 id 非法");
+        }
+        if (StringUtils.isBlank(rawPassword) || rawPassword.length() < 8) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "新口令长度不能少于 8 位");
+        }
+        if (this.getById(userId) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "用户不存在");
+        }
+        // 只更新口令列，其余字段不动（避免全字段覆盖造成并发写丢失）
+        User updateUser = new User();
+        updateUser.setId(userId);
+        updateUser.setUserPassword(passwordEncoder.encode(rawPassword));
+        boolean result = this.updateById(updateUser);
+        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "重置口令失败");
+        // TD-14：改密后立即吊销该用户最新 token 及小程序会话
+        String revokedToken = loginTokenManager.revokeByUserId(userId);
+        if (StringUtils.isNotBlank(revokedToken)) {
+            wxSessionCache.remove(revokedToken);
+        }
+        log.info("user password reset by admin, userId = {}", userId);
+        return true;
+    }
+
+    @Override
+    public boolean updateUserBan(Long userId, boolean banned) {
+        if (userId == null || userId <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户 id 非法");
+        }
+        User existUser = this.getById(userId);
+        if (existUser == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "用户不存在");
+        }
+        if (UserRoleEnum.ADMIN.getValue().equals(existUser.getUserRole())) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "不能封禁管理员账号");
+        }
+        User updateUser = new User();
+        updateUser.setId(userId);
+        updateUser.setUserRole(banned ? UserRoleEnum.BAN.getValue() : UserRoleEnum.USER.getValue());
+        boolean result = this.updateById(updateUser);
+        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "更新封禁状态失败");
+        // TD-14：封禁后立即吊销该用户最新 token 及小程序会话
+        if (banned) {
+            String revokedToken = loginTokenManager.revokeByUserId(userId);
+            if (StringUtils.isNotBlank(revokedToken)) {
+                wxSessionCache.remove(revokedToken);
+            }
+        }
+        log.info("user ban state changed, userId = {}, banned = {}", userId, banned);
+        return true;
     }
 }

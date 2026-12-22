@@ -26,6 +26,19 @@ import java.util.UUID;
 public class LogInterceptor {
 
     /**
+     * 需要脱敏的参数名：登录口令、会话密钥、云存储密钥
+     */
+    private static final String[] SENSITIVE_KEYS = {
+            "userPassword", "checkPassword", "password", "oldPassword", "newPassword",
+            "sessionKey", "session_key", "accessKey", "secretKey"
+    };
+
+    /**
+     * 参数脱敏掩码
+     */
+    private static final String MASK = "***";
+
+    /**
      * 执行拦截
      */
     @Around("execution(* com.yupi.springbootinit.controller.*.*(..))")
@@ -39,9 +52,9 @@ public class LogInterceptor {
         // 生成请求唯一 id
         String requestId = UUID.randomUUID().toString();
         String url = httpServletRequest.getRequestURI();
-        // 获取请求参数
+        // 获取请求参数（打印前脱敏，避免登录口令、会话密钥、云存储密钥落日志）
         Object[] args = point.getArgs();
-        String reqParam = "[" + StringUtils.join(args, ", ") + "]";
+        String reqParam = maskSensitive("[" + StringUtils.join(args, ", ") + "]");
         // 输出请求日志
         log.info("request start，id: {}, path: {}, ip: {}, params: {}", requestId, url,
                 httpServletRequest.getRemoteHost(), reqParam);
@@ -52,6 +65,26 @@ public class LogInterceptor {
         long totalTimeMillis = stopWatch.getTotalTimeMillis();
         log.info("request end, id: {}, cost: {}ms", requestId, totalTimeMillis);
         return result;
+    }
+
+    /**
+     * 对请求参数中的敏感字段值做掩码，保留键名与整体结构便于排障
+     *
+     * @param raw 原始参数串
+     * @return 脱敏后的参数串
+     */
+    private String maskSensitive(String raw) {
+        if (StringUtils.isBlank(raw)) {
+            return raw;
+        }
+        String masked = raw;
+        for (String key : SENSITIVE_KEYS) {
+            // 对象 toString 形态：userPassword=xxx
+            masked = masked.replaceAll("(" + key + "=)([^,)\\]}\\s]*)", "$1" + MASK);
+            // JSON 形态："userPassword":"xxx"
+            masked = masked.replaceAll("(\"" + key + "\"\\s*:\\s*\")([^\"]*)(\")", "$1" + MASK + "$3");
+        }
+        return masked;
     }
 }
 

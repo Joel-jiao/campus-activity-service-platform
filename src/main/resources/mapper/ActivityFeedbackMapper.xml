@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- @author campus-activity -->
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yupi.springbootinit.mapper.ActivityFeedbackMapper">
+
+    <!-- R6 D-7：活动评价聚合统计。显式 deleteTime IS NULL；项目关闭下划线转驼峰
+         （map-underscore-to-camel-case=false），故列别名直接使用与 VO 属性同名的驼峰标识符。
+         无评价时 AVG(score) 为 NULL，IFNULL 回落 0；COUNT(*) 为 0，本查询恒返回一行。 -->
+    <select id="selectScoreStat"
+            resultType="com.yupi.springbootinit.model.vo.FeedbackScoreStatVO">
+        SELECT IFNULL(ROUND(AVG(score), 2), 0) AS avgScore,
+               COUNT(*) AS totalCount
+        FROM activity_feedback
+        WHERE activityId = #{activityId}
+          AND deleteTime IS NULL
+    </select>
+
+    <!-- 评分分布：仅返回存在评价的档位，Service 按 5/4/3/2/1 补零。
+         COUNT(*) 别名 count 与 FeedbackScoreDistVO#count 同名直接映射
+         （与 R5 StudentCreditRecordMapper.xml 的 COUNT(*) AS count 同范式）。 -->
+    <select id="selectScoreDistribution"
+            resultType="com.yupi.springbootinit.model.vo.FeedbackScoreDistVO">
+        SELECT score AS score,
+               COUNT(*) AS count
+        FROM activity_feedback
+        WHERE activityId = #{activityId}
+          AND deleteTime IS NULL
+        GROUP BY score
+    </select>
+
+</mapper>

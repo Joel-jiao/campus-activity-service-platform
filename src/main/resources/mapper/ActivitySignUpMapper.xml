@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yupi.springbootinit.mapper.ActivitySignUpMapper">
+
+    <!-- R4 M5：爽约候选扫描。自定义 SQL 不享受 MP 逻辑删除自动拼接，三张表均显式 deleteTime IS NULL -->
+    <select id="listAbsentCandidateIds" resultType="java.lang.Long">
+        SELECT s.id
+        FROM activity_sign_up s
+        WHERE s.deleteTime IS NULL
+          AND s.status = 1
+          AND EXISTS (
+              SELECT 1 FROM activity a
+              WHERE a.id = s.activityId
+                AND a.deleteTime IS NULL
+                AND a.endTime IS NOT NULL
+                AND a.endTime &lt;= #{beforeTime}
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM activity_check_in c
+              WHERE c.activityId = s.activityId
+                AND c.userId = s.userId
+                AND c.deleteTime IS NULL
+                AND c.status IN (1, 2, 3)
+          )
+        ORDER BY s.id ASC
+        LIMIT #{limit}
+    </select>
+
+    <!-- R7 M9 / G8：看板趋势，窗口内按日统计新增有效报名数（status IN 0/1/3）；单表无 JOIN，显式 deleteTime IS NULL -->
+    <select id="countDailyEffective" resultType="com.yupi.springbootinit.model.vo.TrendVO">
+        SELECT DATE_FORMAT(createTime, '%Y-%m-%d') AS date,
+               COUNT(*) AS signUpCount
+        FROM activity_sign_up
+        WHERE deleteTime IS NULL
+          AND status IN (0, 1, 3)
+          AND createTime &gt;= #{startTime}
+          AND createTime &lt; #{endTime}
+        GROUP BY DATE_FORMAT(createTime, '%Y-%m-%d')
+        ORDER BY DATE_FORMAT(createTime, '%Y-%m-%d') ASC
+    </select>
+
+    <!-- R4 M5：单条 CAS 置爽约 1→4；NOT EXISTS 有效签到为并发兜底，0 行即跳过 -->
+    <update id="casMarkAbsent">
+        UPDATE activity_sign_up s
+        SET s.status = 4,
+            s.updateTime = NOW()
+        WHERE s.id = #{id}
+          AND s.deleteTime IS NULL
+          AND s.status = 1
+          AND NOT EXISTS (
+              SELECT 1 FROM activity_check_in c
+              WHERE c.activityId = s.activityId
+                AND c.userId = s.userId
+                AND c.deleteTime IS NULL
+                AND c.status IN (1, 2, 3)
+          )
+    </update>
+
+</mapper>

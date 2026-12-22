@@ -31,6 +31,14 @@ public enum ErrorCode {
     FEEDBACK_REPEAT_ERROR(40319, "请勿重复评价"),
     CREDIT_GRANTED_ERROR(40320, "该活动学分已发放，请勿重复发放"),
     CATEGORY_IN_USE_ERROR(40321, "分类已被活动引用，无法停用或删除"),
+    WX_DISABLED(40330, "小程序登录未开启"),
+    WX_CODE_INVALID(40331, "登录 code 无效或已使用"),
+    WX_OPENID_MISSING(40332, "未获取到 openid，登录失败"),
+    WX_SESSION_ERROR(40333, "会话密钥失效，请重新登录"),
+    WX_ACCOUNT_BOUND(40334, "该微信已绑定其他账号"),
+    ACCOUNT_CANCELLED(40335, "账号已注销，请联系管理员恢复"),
+    STUDENT_NO_BOUND(40336, "该学号已绑定其他微信"),
+    BIND_FAILED(40337, "学号或密码错误或尝试次数过多"),
     CONCURRENT_ERROR(50002, "并发操作冲突，请稍后重试");
 
     /**

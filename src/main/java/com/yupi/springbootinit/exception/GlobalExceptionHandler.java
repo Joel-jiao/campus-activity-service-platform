@@ -19,7 +19,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public BaseResponse<?> businessExceptionHandler(BusinessException e) {
-        log.error("BusinessException", e);
+        // 业务异常属预期内的拒绝（未登录、越权、状态非法等），降为 WARN 且不打栈，避免污染故障告警
+        log.warn("业务异常 code={}, message={}", e.getCode(), e.getMessage());
         return ResultUtils.error(e.getCode(), e.getMessage());
     }
 

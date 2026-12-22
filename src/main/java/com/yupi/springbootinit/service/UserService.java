@@ -71,6 +71,15 @@ public interface UserService extends IService<User> {
     boolean isAdmin(User user);
 
     /**
+     * 校验明文口令与库中密文是否匹配（BCrypt；存量 32 位 MD5 校验通过后自动升级为 BCrypt）
+     *
+     * @param user        库中用户（含 id 与密文）
+     * @param rawPassword 明文口令
+     * @return 是否匹配
+     */
+    boolean matchesLoginPassword(User user, String rawPassword);
+
+    /**
      * 用户注销
      *
      * @param request
@@ -108,5 +117,23 @@ public interface UserService extends IService<User> {
      * @return
      */
     QueryWrapper<User> getQueryWrapper(UserQueryRequest userQueryRequest);
+
+    /**
+     * 管理员重置用户口令
+     *
+     * @param userId      目标用户 id
+     * @param rawPassword 新口令明文（仅在校验与加密时存在于内存）
+     * @return 是否成功
+     */
+    boolean resetPassword(Long userId, String rawPassword);
+
+    /**
+     * 管理员封禁或解封用户
+     *
+     * @param userId 目标用户 id
+     * @param banned true=封禁，false=解封
+     * @return 是否成功
+     */
+    boolean updateUserBan(Long userId, boolean banned);
 
 }

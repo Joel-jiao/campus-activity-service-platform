@@ -1,0 +1,638 @@
+package com.yupi.springbootinit.service;
+
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yupi.springbootinit.aop.LoginTokenInterceptor;
+import com.yupi.springbootinit.cache.LoginTokenManager;
+import com.yupi.springbootinit.cache.WxSession;
+import com.yupi.springbootinit.cache.WxSessionCache;
+import com.yupi.springbootinit.common.ErrorCode;
+import com.yupi.springbootinit.config.WxMiniProperties;
+import com.yupi.springbootinit.exception.BusinessException;
+import com.yupi.springbootinit.model.context.UserContext;
+import com.yupi.springbootinit.model.dto.wxmini.WxMiniBindRequest;
+import com.yupi.springbootinit.model.dto.wxmini.WxMiniLoginRequest;
+import com.yupi.springbootinit.model.dto.wxmini.WxMiniPhoneRequest;
+import com.yupi.springbootinit.model.entity.User;
+import com.yupi.springbootinit.model.vo.WxMiniBindVO;
+import com.yupi.springbootinit.model.vo.WxMiniLoginVO;
+import com.yupi.springbootinit.model.vo.WxMiniPhoneVO;
+import com.yupi.springbootinit.model.vo.WxMiniSessionVO;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+import javax.annotation.Resource;
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * 小程序认证服务集成测试（真实 MySQL/Redis + 桩模式）
+ * <p>
+ * 所有夹具使用 r8 前缀 + nanoTime 保证唯一；不调用带 @OperationLog 的 Controller。
+ *
+ * @author campus-activity
+ */
+@SpringBootTest(properties = {"casp.wx.enabled=true", "casp.wx.stub-enabled=true"})
+class WxMiniAuthServiceTest {
+
+    @Resource
+    private WxMiniAuthService wxMiniAuthService;
+
+    @Resource
+    private UserService userService;
+
+    @Resource
+    private LoginTokenManager loginTokenManager;
+
+    @Resource
+    private WxSessionCache wxSessionCache;
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+
+    @Resource
+    private WxMiniProperties wxMiniProperties;
+
+    @Resource
+    private PasswordEncoder passwordEncoder;
+
+    @Resource
+    private JdbcTemplate jdbcTemplate;
+
+    @Resource
+    private ObjectMapper objectMapper;
+
+    private final Set<Long> dbUserIds = new HashSet<>();
+
+    private final Set<Long> redisUserIds = new HashSet<>();
+
+    private final Set<String> tokens = new HashSet<>();
+
+    private final Set<String> codeKeys = new HashSet<>();
+
+    @AfterEach
+    void cleanup() {
+        UserContext.clear();
+        wxMiniProperties.setEnabled(true);
+        for (String token : tokens) {
+            stringRedisTemplate.delete("casp:auth:token:" + token);
+            stringRedisTemplate.delete("casp:wx:sess:" + token);
+        }
+        for (Long userId : redisUserIds) {
+            stringRedisTemplate.delete("casp:wx:sess:idx:" + userId);
+            stringRedisTemplate.delete("casp:wx:bind:" + userId);
+        }
+        for (String codeKey : codeKeys) {
+            stringRedisTemplate.delete(codeKey);
+        }
+        for (Long userId : dbUserIds) {
+            try {
+                userService.removeById(userId);
+            } catch (Exception ignored) {
+                // 已逻辑删除或已清理
+            }
+        }
+        tokens.clear();
+        codeKeys.clear();
+        dbUserIds.clear();
+        redisUserIds.clear();
+    }
+
+    @Test
+    void wt1_firstLoginCreatesUser() throws Exception {
+        String openId = uid("r8openid");
+        WxMiniLoginVO vo = login(openId, null);
+        Assertions.assertNotNull(vo);
+        Assertions.assertNotNull(vo.getLoginToken());
+        Assertions.assertEquals(32, vo.getLoginToken().length());
+        Assertions.assertNotNull(vo.getUserId());
+        Assertions.assertTrue(vo.getNeedBind());
+        Assertions.assertTrue(vo.getNeedPhone());
+        Assertions.assertNotNull(vo.getUserInfo());
+        Assertions.assertEquals(vo.getUserId(), vo.getUserInfo().getId());
+        Assertions.assertEquals("user", vo.getUserInfo().getUserRole());
+        Assertions.assertNull(vo.getUserInfo().getStudentNo());
+
+        String json = objectMapper.writeValueAsString(vo);
+        Assertions.assertFalse(json.contains("sessionKey"));
+        Assertions.assertFalse(json.contains("session_key"));
+        Assertions.assertFalse(json.contains("openId"));
+        Assertions.assertFalse(json.contains("miniOpenId"));
+        Assertions.assertFalse(json.contains("userPassword"));
+
+        User dbUser = userService.getById(vo.getUserId());
+        Assertions.assertNotNull(dbUser);
+        Assertions.assertEquals(openId, dbUser.getMiniOpenId());
+        Assertions.assertNull(dbUser.getUnionId());
+        Assertions.assertTrue(dbUser.getUserAccount().startsWith("wx_"));
+        Assertions.assertEquals("user", dbUser.getUserRole());
+        Assertions.assertNotNull(dbUser.getUserPassword());
+        Assertions.assertTrue(dbUser.getUserPassword().startsWith("$2"));
+        Assertions.assertNotEquals("", dbUser.getUserPassword());
+        Assertions.assertNull(dbUser.getStudentNo());
+        Assertions.assertNull(dbUser.getUserName());
+
+        WxSession session = wxSessionCache.get(vo.getLoginToken());
+        Assertions.assertNotNull(session);
+        Assertions.assertEquals(vo.getUserId(), session.getUserId());
+        Assertions.assertEquals(openId, session.getOpenId());
+        Assertions.assertNotNull(session.getSessionKey());
+        Assertions.assertFalse(session.getSessionKey().isEmpty());
+        Assertions.assertFalse(json.contains(session.getSessionKey()));
+
+        String sessJson = stringRedisTemplate.opsForValue().get("casp:wx:sess:" + vo.getLoginToken());
+        JsonNode node = objectMapper.readTree(sessJson);
+        Assertions.assertEquals(5, node.size());
+        Assertions.assertTrue(node.has("userId"));
+        Assertions.assertTrue(node.has("openId"));
+        Assertions.assertTrue(node.has("unionId"));
+        Assertions.assertTrue(node.has("sessionKey"));
+        Assertions.assertTrue(node.has("loginTime"));
+        Long sessTtl = stringRedisTemplate.getExpire("casp:wx:sess:" + vo.getLoginToken(), TimeUnit.SECONDS);
+        Assertions.assertTrue(sessTtl != null && sessTtl > 7000 && sessTtl <= 7200);
+        Long authTtl = stringRedisTemplate.getExpire("casp:auth:token:" + vo.getLoginToken(), TimeUnit.SECONDS);
+        Assertions.assertTrue(authTtl != null && authTtl > 604000 && authTtl <= 604800);
+        Assertions.assertEquals(String.valueOf(vo.getUserId()),
+                stringRedisTemplate.opsForValue().get("casp:auth:token:" + vo.getLoginToken()));
+        Assertions.assertEquals(vo.getLoginToken(),
+                stringRedisTemplate.opsForValue().get("casp:wx:sess:idx:" + vo.getUserId()));
+    }
+
+    @Test
+    void wt2_secondLoginDoesNotDuplicate() {
+        String openId = uid("r8openid");
+        WxMiniLoginVO first = login(openId, null);
+        Integer activeBefore = countActiveByOpenId(openId);
+        Assertions.assertEquals(1, activeBefore);
+        WxMiniLoginVO second = login(openId, null);
+        Assertions.assertEquals(first.getUserId(), second.getUserId());
+        Assertions.assertNotEquals(first.getLoginToken(), second.getLoginToken());
+        Assertions.assertEquals(1, countActiveByOpenId(openId));
+        Assertions.assertNotNull(wxMiniAuthService.getSession(first.getLoginToken()));
+        Assertions.assertNotNull(wxMiniAuthService.getSession(second.getLoginToken()));
+        Assertions.assertNull(userService.getById(first.getUserId()).getUnionId());
+    }
+
+    @Test
+    void wt3_concurrentLoginSameOpenIdSingleRow() throws Exception {
+        String openId = uid("r8openid");
+        int threads = 20;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<WxMiniLoginVO>> futures = new ArrayList<>();
+        try {
+            for (int i = 0; i < threads; i++) {
+                final int idx = i;
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    go.await(10, TimeUnit.SECONDS);
+                    String code = "stub|" + openId + "||t" + idx + "-" + System.nanoTime();
+                    synchronized (codeKeys) {
+                        codeKeys.add("casp:wx:code:" + code);
+                    }
+                    WxMiniLoginRequest req = new WxMiniLoginRequest();
+                    req.setCode(code);
+                    return wxMiniAuthService.login(req);
+                }));
+            }
+            Assertions.assertTrue(ready.await(10, TimeUnit.SECONDS));
+            go.countDown();
+            Set<Long> ids = new HashSet<>();
+            for (Future<WxMiniLoginVO> future : futures) {
+                WxMiniLoginVO vo = future.get(30, TimeUnit.SECONDS);
+                Assertions.assertNotNull(vo);
+                ids.add(vo.getUserId());
+                synchronized (tokens) {
+                    tokens.add(vo.getLoginToken());
+                }
+                synchronized (redisUserIds) {
+                    redisUserIds.add(vo.getUserId());
+                }
+            }
+            Assertions.assertEquals(1, ids.size());
+            Long userId = ids.iterator().next();
+            synchronized (dbUserIds) {
+                dbUserIds.add(userId);
+            }
+            Assertions.assertEquals(1, countActiveByOpenId(openId));
+            Integer dupGroups = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM (SELECT miniOpenId FROM user WHERE miniOpenId = ? GROUP BY miniOpenId HAVING COUNT(*) > 1) t",
+                    Integer.class, openId);
+            Assertions.assertEquals(0, dupGroups);
+            Assertions.assertNotNull(wxMiniAuthService.getSession(voToken(userId)));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private String voToken(Long userId) {
+        // 取该用户最新 idx 对应的 token（并发用例断言任一 token 可用）
+        return stringRedisTemplate.opsForValue().get("casp:wx:sess:idx:" + userId);
+    }
+
+    @Test
+    void wt4_codeReplayAndInvalid() {
+        String openId = uid("r8openid");
+        String code = "stub|" + openId + "||replay";
+        codeKeys.add("casp:wx:code:" + code);
+        WxMiniLoginRequest req = new WxMiniLoginRequest();
+        req.setCode(code);
+        WxMiniLoginVO vo = wxMiniAuthService.login(req);
+        track(vo);
+        assertBiz(() -> wxMiniAuthService.login(req), ErrorCode.WX_CODE_INVALID);
+
+        WxMiniLoginRequest invalid = new WxMiniLoginRequest();
+        invalid.setCode("not-a-stub-code");
+        codeKeys.add("casp:wx:code:not-a-stub-code");
+        assertBiz(() -> wxMiniAuthService.login(invalid), ErrorCode.WX_CODE_INVALID);
+
+        WxMiniLoginRequest empty = new WxMiniLoginRequest();
+        empty.setCode("");
+        assertBiz(() -> wxMiniAuthService.login(empty), ErrorCode.PARAMS_ERROR);
+
+        WxMiniLoginRequest tooLong = new WxMiniLoginRequest();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 129; i++) {
+            sb.append('a');
+        }
+        tooLong.setCode(sb.toString());
+        assertBiz(() -> wxMiniAuthService.login(tooLong), ErrorCode.PARAMS_ERROR);
+    }
+
+    @Test
+    void wt5_switchAndBoundaries() {
+        String openId = uid("r8openid");
+        WxMiniLoginVO vo = login(openId, null);
+        WxMiniLoginRequest req = new WxMiniLoginRequest();
+        req.setCode("stub|" + uid("r8openid") + "||sw");
+        WxMiniPhoneRequest phone = new WxMiniPhoneRequest();
+        phone.setCode("stub-phone|13800001234|n");
+        WxMiniBindRequest bind = new WxMiniBindRequest();
+        bind.setStudentNo("r8none");
+        bind.setPassword("12345678");
+        try {
+            wxMiniProperties.setEnabled(false);
+            assertBiz(() -> wxMiniAuthService.login(req), ErrorCode.WX_DISABLED);
+            assertBiz(() -> wxMiniAuthService.getPhone(phone, vo.getLoginToken()), ErrorCode.WX_DISABLED);
+            assertBiz(() -> wxMiniAuthService.bind(bind, vo.getLoginToken()), ErrorCode.WX_DISABLED);
+            assertBiz(() -> wxMiniAuthService.getSession(vo.getLoginToken()), ErrorCode.WX_DISABLED);
+            assertBiz(() -> wxMiniAuthService.logout(vo.getLoginToken()), ErrorCode.WX_DISABLED);
+        } finally {
+            wxMiniProperties.setEnabled(true);
+        }
+
+        // 空 openid → 40332
+        WxMiniLoginRequest noOpenId = new WxMiniLoginRequest();
+        String codeNoOpenId = "stub|||" + System.nanoTime();
+        codeKeys.add("casp:wx:code:" + codeNoOpenId);
+        noOpenId.setCode(codeNoOpenId);
+        assertBiz(() -> wxMiniAuthService.login(noOpenId), ErrorCode.WX_OPENID_MISSING);
+
+        // 空 sessionKey → 40333
+        WxMiniLoginRequest noSessionKey = new WxMiniLoginRequest();
+        String codeNoSess = "stub|" + uid("r8openid") + "||empty-session-key";
+        codeKeys.add("casp:wx:code:" + codeNoSess);
+        noSessionKey.setCode(codeNoSess);
+        assertBiz(() -> wxMiniAuthService.login(noSessionKey), ErrorCode.WX_SESSION_ERROR);
+
+        // 已逻辑删除账号 → 40335
+        User deletedUser = userService.getById(vo.getUserId());
+        wxMiniAuthService.logout(vo.getLoginToken());
+        userService.removeById(deletedUser.getId());
+        WxMiniLoginRequest deletedReq = new WxMiniLoginRequest();
+        String deletedCode = "stub|" + openId + "||" + System.nanoTime();
+        codeKeys.add("casp:wx:code:" + deletedCode);
+        deletedReq.setCode(deletedCode);
+        assertBiz(() -> wxMiniAuthService.login(deletedReq), ErrorCode.ACCOUNT_CANCELLED);
+
+        // 封禁账号 → 40300
+        User banUser = userService.getById(login(uid("r8openid"), null).getUserId());
+        userService.update(new LambdaUpdateWrapper<User>()
+                .eq(User::getId, banUser.getId())
+                .set(User::getUserRole, "ban"));
+        WxMiniLoginRequest banReq = new WxMiniLoginRequest();
+        String banCode = "stub|" + banUser.getMiniOpenId() + "||" + System.nanoTime();
+        codeKeys.add("casp:wx:code:" + banCode);
+        banReq.setCode(banCode);
+        assertBiz(() -> wxMiniAuthService.login(banReq), ErrorCode.FORBIDDEN_ERROR);
+    }
+
+    @Test
+    void wt6_unionIdMatchAndFill() {
+        // 场景 1：已有 unionId 行（miniOpenId 为空）→ 命中并补写 openid
+        String unionId = uid("r8union");
+        String openId1 = uid("r8openid");
+        User byUnion = createUserFixture("r8ut" + System.nanoTime(), null, unionId, null, "user");
+        WxMiniLoginVO vo1 = login(openId1, unionId);
+        Assertions.assertEquals(byUnion.getId(), vo1.getUserId());
+        Assertions.assertEquals(openId1, jdbcTemplate.queryForObject(
+                "SELECT miniOpenId FROM user WHERE id = ?", String.class, byUnion.getId()));
+
+        // 场景 2：已有 miniOpenId 行（unionId 为空）→ 命中并补写 unionId
+        String openId2 = uid("r8openid");
+        String unionId2 = uid("r8union");
+        User byOpenId = createUserFixture("r8ut" + System.nanoTime(), openId2, null, null, "user");
+        WxMiniLoginVO vo2 = login(openId2, unionId2);
+        Assertions.assertEquals(byOpenId.getId(), vo2.getUserId());
+        Assertions.assertEquals(unionId2, jdbcTemplate.queryForObject(
+                "SELECT unionId FROM user WHERE id = ?", String.class, byOpenId.getId()));
+    }
+
+    @Test
+    void wt7_bindSuccessAndMerge() {
+        String account = "r8st" + System.nanoTime();
+        String studentNo = "r8no" + System.nanoTime();
+        String rawPwd = "R8Pass12345";
+        User student = createUserFixture(account, null, null, studentNo, "user");
+        User originalStudent = userService.getById(student.getId());
+        String openId = uid("r8openid");
+        String unionId = uid("r8union");
+        WxMiniLoginVO loginVO = login(openId, unionId);
+        Long placeholderId = loginVO.getUserId();
+        String token = loginVO.getLoginToken();
+        Assertions.assertTrue(loginVO.getNeedBind());
+
+        WxMiniBindRequest req = new WxMiniBindRequest();
+        req.setStudentNo(studentNo);
+        req.setPassword(rawPwd);
+        WxMiniBindVO bindVO = wxMiniAuthService.bind(req, token);
+        Assertions.assertEquals(student.getId(), bindVO.getUserId());
+
+        // 占位账号：openid/unionId 置空且逻辑删除
+        Assertions.assertNull(queryStr("SELECT miniOpenId FROM user WHERE id = ?", placeholderId));
+        Assertions.assertNull(queryStr("SELECT unionId FROM user WHERE id = ?", placeholderId));
+        Assertions.assertNotNull(queryDate("SELECT deleteTime FROM user WHERE id = ?", placeholderId));
+        // 目标账号：写入 openid/unionId，其他字段不变
+        User targetAfter = userService.getById(student.getId());
+        Assertions.assertEquals(openId, targetAfter.getMiniOpenId());
+        Assertions.assertEquals(unionId, targetAfter.getUnionId());
+        Assertions.assertEquals(originalStudent.getUserPassword(), targetAfter.getUserPassword());
+        Assertions.assertEquals(studentNo, targetAfter.getStudentNo());
+
+        // Redis 迁移
+        Assertions.assertEquals(String.valueOf(student.getId()),
+                stringRedisTemplate.opsForValue().get("casp:auth:token:" + token));
+        WxSession session = wxSessionCache.get(token);
+        Assertions.assertNotNull(session);
+        Assertions.assertEquals(student.getId(), session.getUserId());
+        Assertions.assertEquals(openId, session.getOpenId());
+        Assertions.assertEquals(unionId, session.getUnionId());
+        Assertions.assertEquals(token,
+                stringRedisTemplate.opsForValue().get("casp:wx:sess:idx:" + student.getId()));
+        Assertions.assertNull(stringRedisTemplate.opsForValue().get("casp:wx:sess:idx:" + placeholderId));
+
+        WxMiniSessionVO sessionVO = wxMiniAuthService.getSession(token);
+        Assertions.assertEquals(student.getId(), sessionVO.getUserId());
+        Assertions.assertFalse(sessionVO.getNeedBind());
+    }
+
+    @Test
+    void wt8_bindConflictAndRateLimit() {
+        String account1 = "r8st" + System.nanoTime();
+        String studentNo1 = "r8no" + System.nanoTime();
+        String rawPwd1 = "R8Pass12345";
+        createUserFixture(account1, null, null, studentNo1, "user");
+        String openId1 = uid("r8openid");
+        WxMiniLoginVO login1 = login(openId1, null);
+        String token1 = login1.getLoginToken();
+
+        // 先失败 2 次，再成功绑定：成功应删除限流 key
+        WxMiniBindRequest wrong = new WxMiniBindRequest();
+        wrong.setStudentNo(studentNo1);
+        wrong.setPassword("WrongPass123");
+        assertBiz(() -> wxMiniAuthService.bind(wrong, token1), ErrorCode.BIND_FAILED);
+        assertBiz(() -> wxMiniAuthService.bind(wrong, token1), ErrorCode.BIND_FAILED);
+        Assertions.assertEquals("2", stringRedisTemplate.opsForValue().get("casp:wx:bind:" + login1.getUserId()));
+
+        WxMiniBindRequest right1 = new WxMiniBindRequest();
+        right1.setStudentNo(studentNo1);
+        right1.setPassword(rawPwd1);
+        wxMiniAuthService.bind(right1, token1);
+        Assertions.assertNull(stringRedisTemplate.opsForValue().get("casp:wx:bind:" + login1.getUserId()));
+
+        // 第二个微信绑定同一学号 → 40336
+        WxMiniLoginVO login2 = login(uid("r8openid"), null);
+        WxMiniBindRequest dup = new WxMiniBindRequest();
+        dup.setStudentNo(studentNo1);
+        dup.setPassword(rawPwd1);
+        assertBiz(() -> wxMiniAuthService.bind(dup, login2.getLoginToken()), ErrorCode.STUDENT_NO_BOUND);
+
+        // 第三个微信连续错 5 次后第 6 次即使密码正确也被限流 40337
+        WxMiniLoginVO login3 = login(uid("r8openid"), null);
+        WxMiniBindRequest wrong3 = new WxMiniBindRequest();
+        wrong3.setStudentNo(studentNo1);
+        wrong3.setPassword("WrongPass123");
+        for (int i = 1; i <= 5; i++) {
+            final int expect = i;
+            assertBiz(() -> wxMiniAuthService.bind(wrong3, login3.getLoginToken()), ErrorCode.BIND_FAILED);
+            Assertions.assertEquals(String.valueOf(expect),
+                    stringRedisTemplate.opsForValue().get("casp:wx:bind:" + login3.getUserId()));
+        }
+        Long ttl = stringRedisTemplate.getExpire("casp:wx:bind:" + login3.getUserId(), TimeUnit.SECONDS);
+        Assertions.assertTrue(ttl != null && ttl > 0 && ttl <= 600);
+        WxMiniBindRequest right3 = new WxMiniBindRequest();
+        right3.setStudentNo(studentNo1);
+        right3.setPassword(rawPwd1);
+        assertBiz(() -> wxMiniAuthService.bind(right3, login3.getLoginToken()), ErrorCode.BIND_FAILED);
+
+        // 缺 token → 40100
+        assertBiz(() -> wxMiniAuthService.bind(right1, null), ErrorCode.NOT_LOGIN_ERROR);
+
+        // 非 user 角色目标 → 40337
+        String adminNo = "r8ad" + System.nanoTime();
+        createUserFixture("r8ad" + System.nanoTime(), null, null, adminNo, "admin");
+        WxMiniLoginVO login4 = login(uid("r8openid"), null);
+        WxMiniBindRequest adminReq = new WxMiniBindRequest();
+        adminReq.setStudentNo(adminNo);
+        adminReq.setPassword("R8Pass12345");
+        assertBiz(() -> wxMiniAuthService.bind(adminReq, login4.getLoginToken()), ErrorCode.BIND_FAILED);
+    }
+
+    @Test
+    void wt9_phoneMasked() {
+        String openId = uid("r8openid");
+        WxMiniLoginVO loginVO = login(openId, null);
+        String token = loginVO.getLoginToken();
+        WxMiniPhoneRequest req = new WxMiniPhoneRequest();
+        req.setCode("stub-phone|13800001234|" + System.nanoTime());
+        WxMiniPhoneVO phoneVO = wxMiniAuthService.getPhone(req, token);
+        Assertions.assertEquals("138****1234", phoneVO.getPhone());
+        Assertions.assertNull(queryStr("SELECT userPhone FROM user WHERE id = ?", loginVO.getUserId()));
+
+        WxMiniPhoneRequest invalid = new WxMiniPhoneRequest();
+        invalid.setCode("bad-phone-code");
+        assertBiz(() -> wxMiniAuthService.getPhone(invalid, token), ErrorCode.WX_CODE_INVALID);
+        WxMiniPhoneRequest empty = new WxMiniPhoneRequest();
+        empty.setCode(" ");
+        assertBiz(() -> wxMiniAuthService.getPhone(empty, token), ErrorCode.PARAMS_ERROR);
+        assertBiz(() -> wxMiniAuthService.getPhone(req, null), ErrorCode.NOT_LOGIN_ERROR);
+    }
+
+    @Test
+    void wt10_sessionAndLogout() {
+        String openId = uid("r8openid");
+        WxMiniLoginVO loginVO = login(openId, null);
+        String token = loginVO.getLoginToken();
+        Long userId = loginVO.getUserId();
+        WxMiniSessionVO sessionVO = wxMiniAuthService.getSession(token);
+        Assertions.assertEquals(userId, sessionVO.getUserId());
+        Assertions.assertTrue(sessionVO.getNeedBind());
+        assertBiz(() -> wxMiniAuthService.getSession(null), ErrorCode.NOT_LOGIN_ERROR);
+        assertBiz(() -> wxMiniAuthService.getSession("not-exist-token"), ErrorCode.NOT_LOGIN_ERROR);
+
+        Assertions.assertTrue(wxMiniAuthService.logout(token));
+        Assertions.assertNull(stringRedisTemplate.opsForValue().get("casp:wx:sess:" + token));
+        Assertions.assertNull(stringRedisTemplate.opsForValue().get("casp:auth:token:" + token));
+        Assertions.assertNull(stringRedisTemplate.opsForValue().get("casp:wx:sess:idx:" + userId));
+        assertBiz(() -> wxMiniAuthService.getSession(token), ErrorCode.NOT_LOGIN_ERROR);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(LoginTokenInterceptor.LOGIN_TOKEN_HEADER, token);
+        UserContext.clear();
+        assertBiz(() -> userService.getLoginUser(request), ErrorCode.NOT_LOGIN_ERROR);
+        assertBiz(() -> wxMiniAuthService.logout(token), ErrorCode.NOT_LOGIN_ERROR);
+    }
+
+    @Test
+    void wt11_td14KickAndTd15IsAdmin() {
+        // TD-14：改密踢线
+        WxMiniLoginVO loginVO = login(uid("r8openid"), null);
+        Long userId = loginVO.getUserId();
+        String token1 = loginVO.getLoginToken();
+        userService.resetPassword(userId, "R8NewPass123");
+        Assertions.assertNull(loginTokenManager.getUserId(token1));
+        Assertions.assertNull(stringRedisTemplate.opsForValue().get("casp:wx:sess:" + token1));
+
+        // TD-14：封禁踢线
+        WxMiniLoginVO loginVO2 = login(uid("r8openid"), null);
+        Long userId2 = loginVO2.getUserId();
+        String token2 = loginVO2.getLoginToken();
+        userService.updateUserBan(userId2, true);
+        Assertions.assertNull(loginTokenManager.getUserId(token2));
+        Assertions.assertNull(stringRedisTemplate.opsForValue().get("casp:wx:sess:" + token2));
+
+        // TD-15：isAdmin 支持 token 通道
+        String adminToken = loginTokenManager.createToken(1L);
+        tokens.add(adminToken);
+        redisUserIds.add(1L);
+        String studentToken = login(uid("r8openid"), null).getLoginToken();
+        try {
+            MockHttpServletRequest adminReq = new MockHttpServletRequest();
+            adminReq.addHeader(LoginTokenInterceptor.LOGIN_TOKEN_HEADER, adminToken);
+            UserContext.clear();
+            Assertions.assertTrue(userService.isAdmin(adminReq));
+
+            MockHttpServletRequest studentReq = new MockHttpServletRequest();
+            studentReq.addHeader(LoginTokenInterceptor.LOGIN_TOKEN_HEADER, studentToken);
+            UserContext.clear();
+            Assertions.assertFalse(userService.isAdmin(studentReq));
+        } finally {
+            UserContext.clear();
+        }
+    }
+
+    @Test
+    void wt12_baselineUntouchedAndNoResidue() {
+        Integer opLogBefore = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM operation_log", Integer.class);
+        Integer notifBefore = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE deleteTime IS NULL", Integer.class);
+        Integer protectedActive = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user WHERE deleteTime IS NULL AND id IN (1,2,4,5)", Integer.class);
+        Assertions.assertEquals(4, protectedActive);
+        Assertions.assertEquals(4, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user WHERE deleteTime IS NULL AND id IN (1,2,4,5) AND miniOpenId IS NULL AND unionId IS NULL AND mpOpenId IS NULL",
+                Integer.class));
+        // 不调用任何审计端点，operation_log / notification 不应变化
+        Assertions.assertEquals(opLogBefore, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM operation_log", Integer.class));
+        Assertions.assertEquals(notifBefore, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE deleteTime IS NULL", Integer.class));
+        Assertions.assertTrue(notifBefore != null && notifBefore >= 426);
+        // 每个用例 AfterEach 已清理，当前不应存在活跃 R8 用户（本用例自身不建号）
+        Integer r8Active = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user WHERE deleteTime IS NULL AND (userAccount LIKE 'r8%' OR userAccount LIKE 'wx\\_%' OR miniOpenId LIKE 'r8%' OR unionId LIKE 'r8%')",
+                Integer.class);
+        Assertions.assertEquals(0, r8Active);
+    }
+
+    // ---------------- helpers ----------------
+
+    private WxMiniLoginVO login(String openId, String unionId) {
+        String code = "stub|" + openId + "|" + (unionId == null ? "" : unionId) + "|" + System.nanoTime();
+        codeKeys.add("casp:wx:code:" + code);
+        WxMiniLoginRequest req = new WxMiniLoginRequest();
+        req.setCode(code);
+        WxMiniLoginVO vo = wxMiniAuthService.login(req);
+        track(vo);
+        return vo;
+    }
+
+    private void track(WxMiniLoginVO vo) {
+        if (vo == null) {
+            return;
+        }
+        if (vo.getUserId() != null) {
+            dbUserIds.add(vo.getUserId());
+            redisUserIds.add(vo.getUserId());
+        }
+        if (vo.getLoginToken() != null) {
+            tokens.add(vo.getLoginToken());
+        }
+    }
+
+    private User createUserFixture(String account, String miniOpenId, String unionId, String studentNo, String role) {
+        User user = new User();
+        user.setUserAccount(account);
+        user.setUserPassword(passwordEncoder.encode("R8Pass12345"));
+        user.setUserRole(role);
+        user.setMiniOpenId(miniOpenId);
+        user.setUnionId(unionId);
+        user.setStudentNo(studentNo);
+        Assertions.assertTrue(userService.save(user));
+        dbUserIds.add(user.getId());
+        redisUserIds.add(user.getId());
+        return user;
+    }
+
+    private Integer countActiveByOpenId(String openId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user WHERE deleteTime IS NULL AND miniOpenId = ?", Integer.class, openId);
+    }
+
+    private String queryStr(String sql, Object... args) {
+        List<String> list = jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString(1), args);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    private java.util.Date queryDate(String sql, Object... args) {
+        List<Timestamp> list = jdbcTemplate.query(sql, (rs, rowNum) -> rs.getTimestamp(1), args);
+        if (list.isEmpty() || list.get(0) == null) {
+            return null;
+        }
+        return new java.util.Date(list.get(0).getTime());
+    }
+
+    private String uid(String prefix) {
+        return prefix + "_" + System.nanoTime();
+    }
+
+    private void assertBiz(Runnable action, ErrorCode expected) {
+        BusinessException ex = Assertions.assertThrows(BusinessException.class, action::run);
+        Assertions.assertEquals(expected.getCode(), ex.getCode(), ex.getMessage());
+    }
+}

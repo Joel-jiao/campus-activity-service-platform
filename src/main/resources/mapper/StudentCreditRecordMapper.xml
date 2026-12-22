@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- @author campus-activity -->
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yupi.springbootinit.mapper.StudentCreditRecordMapper">
+
+    <!-- R5 D-7：学生本人按学分类型汇总；显式 deleteTime IS NULL；别名 camelCase 对齐 CreditTypeSummaryVO。
+         map-underscore-to-camel-case=false，故全部列/别名使用库内真实驼峰名，不做下划线转换。 -->
+    <select id="selectTypeSummary"
+            resultType="com.yupi.springbootinit.model.vo.CreditTypeSummaryVO">
+        SELECT creditType AS creditType,
+               IFNULL(SUM(credit), 0) AS totalCredit,
+               COUNT(*) AS count
+        FROM student_credit_record
+        WHERE userId = #{userId}
+          AND deleteTime IS NULL
+        GROUP BY creditType
+    </select>
+
+    <!-- R7 M9 / G8：看板总览，全部有效学分行 SUM 标量；无记录固定 0.00，显式 deleteTime IS NULL -->
+    <select id="selectTotalCredit" resultType="java.math.BigDecimal">
+        SELECT CAST(IFNULL(SUM(credit), 0) AS DECIMAL(10,2))
+        FROM student_credit_record
+        WHERE deleteTime IS NULL
+    </select>
+
+</mapper>

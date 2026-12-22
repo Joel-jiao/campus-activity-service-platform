@@ -8,30 +8,40 @@ spring:
   # todo 需替换配置
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/my_db
-    username: root
-    password: 123456
+    url: ${CASP_DB_URL}
+    username: ${CASP_DB_USERNAME}
+    password: ${CASP_DB_PASSWORD}
   # Redis 配置
-  # todo 需替换配置
   redis:
-    database: 1
-    host: localhost
-    port: 6379
+    database: ${CASP_REDIS_DATABASE:1}
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
     timeout: 5000
-    password: 123456
+    password: ${REDIS_PASSWORD:}
   # Elasticsearch 配置
-  # todo 需替换配置
   elasticsearch:
-    uris: http://localhost:9200
-    username: root
-    password: 123456
+    uris: ${CASP_ES_URIS:http://localhost:9200}
+    username: ${CASP_ES_USERNAME:}
+    password: ${CASP_ES_PASSWORD:}
 mybatis-plus:
   configuration:
     # 生产环境关闭日志
     log-impl: ''
+# 对象存储（生产必须注入真实凭据，无默认值；缺失时上传不可用）
+cos:
+  client:
+    accessKey: ${CASP_COS_ACCESS_KEY}
+    secretKey: ${CASP_COS_SECRET_KEY}
+    region: ${CASP_COS_REGION}
+    bucket: ${CASP_COS_BUCKET}
 # 接口文档配置
 knife4j:
   basic:
     enable: true
-    username: root
-    password: 123456
+    username: ${CASP_KNIFE4J_USERNAME}
+    password: ${CASP_KNIFE4J_PASSWORD}
+# 平台自有配置
+casp:
+  checkin:
+    # 签到码 HMAC 密钥（生产必须注入高熵值，空值启动 fail-fast，R9 D-1 TD-17）
+    secret: ${CASP_CHECKIN_SECRET:}
