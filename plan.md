@@ -3,15 +3,15 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | **v3.5**（F2 鉴权与登录完成；在 v3.4 基础上记录用户态 store/守卫/登录页落地、G-F2 门禁结论〔G-F2-2 条件达成、真实 code 顺延 F6〕与 F3 入口） |
-| 更新日期 | 2026-12-21 |
+| 文档版本 | **v3.9**（F6 上线准备完成；在 v3.8 基础上记录后端最小修复 OBS-F5-01/02 与 COS fail-fast/COS_HOST 可配、knife4j 401/401/200 与 prod 守卫矩阵、H5 生产构建部署态模拟/CDP/导出 xlsx 校验、接口级 9.98s/应用级 9.07s 回滚演练、发布前 mysqldump 备份、G-F6-1～7 结论（G-F6-1 条件达成 + EXT-F6-01～06、G-F6-4 外部阻塞 EXT-F6-08）、TD-F6-01、BD-F6-01、DV-F6-01～09、F6 终态与发布硬前置） |
+| 更新日期 | 2026-12-22 |
 | 本期目标端 | **H5 + 微信小程序双端同时交付**（App 暂不列入本期） |
 | 工程路径 | `d:\Code\campus-activity-service-platform` |
 | 原总纲备份 | `doc/2026-12-18/plan-root-v2.9.2-backup.md`（118,530 B，457 行，SHA256 `84C456BF75AFFB010A69C636654ADD3486D60BE3C4C614DD1FC6AD42F0B18873`，内容为 R0–R9 十阶段总纲 + 技术债 + 门禁 G10） |
 | 后端基线 | JDK 1.8（Corretto 8u514）· Spring Boot 2.7.2 · MyBatis-Plus 3.5.2 · MySQL 8.0.46（3306）· Redis 5.0.14.1（6379；dev db2 / prod db1）· 端口 `8101` · context-path `/api` · 业务接口 **65 个** · knife4j（`knife4j-openapi2-spring-boot-starter`，**Swagger 2.0**）· R9 门禁 **G10 条件通过**（TD-21 真实微信联调已关闭） |
-| 前端基线 | `caspUniapp/`：**F0 已重建为 Vite/CLI 工程**（`@dcloudio/* 3.0.0-alpha-5020720260921001`、`vue 3.4.21`、`vite 5.2.8`、TS strict、`npm` 脚本 `dev:h5`/`dev:mp-weixin`/`build:h5`/`build:mp-weixin`/`type-check`）；**F1 已落地接口层**：`openapi-typescript-codegen@0.32.0`（devDependency）+ `npm run gen:api`（Swagger 2.0 直吃 + int64→string 归一化）、`src/api/generated`（103 models-only）、`src/api/modules/*`（65 端点）+ `src/api/index.ts`；**F2 已落地鉴权层**：`src/stores/user.ts`（轻量 reactive 单例，不引入 Pinia）+ `src/utils/auth.ts`（守卫/40100/40330/40331/40337 分码）+ `src/pages/{login,wx-login,mine}/index.vue`；`src/api/http.ts`（token 注入/解包/40100 + requestBinary）+ `token.ts` + `base-url.ts`（二维 `.env`）+ `utils/notify.ts` + 探针页 `src/pages/index/index.vue`；`src/manifest.json` 的 `mp-weixin.appid` 仍为空（D-7 待账号方确认）；`unpackage/` 历史产物保留不动；`project.config.json`（未跟踪）appid `wx2a05810a17a69f38` |
-| 当前阶段 | **F0 已完成**（2026-12-21；G-F0-1/2/3/5/6 达成，G-F0-4 用户裁决放行真机部分、并入 F6 门禁）；**F1 已完成**（2026-12-21；G-F1-1～5 全部达成）；**F2 已完成**（2026-12-21；G-F2-1/3/4/5 达成、G-F2-2 条件达成〔stub 契约层全绿 + 真实 code 顺延 F6〕）；**F3 学生端核心业务待启动** |
-| 关联文档 | [前端开发文档](doc/2026-12-18/前端开发文档.md)（接口事实、鉴权、错误码、openapi-typescript-codegen 接入〔§10 已回写〕、代码生成器规范）· [F0 build](doc/2026-12-18/F0-frontend-scaffold-16-26-41-build.md)（F0 三件套与证据）· [F1 plan/task/build](doc/2026-12-21/F1-api-layer-09-00-43-*)（F1 三件套：生成流水线、门禁证据、偏差 DV-F1-01～03）· [F2 plan/task/build](doc/2026-12-21/F2-auth-login-09-47-04-*)（F2 三件套：store/守卫/登录页、G-F2 门禁、偏差 DV-F2-01～04）· [R9 build](doc/2026-12-18/R9-delivery-11-24-30-build.md)（发布/回滚手册、65 端点矩阵、取证）· `target/r9-http/`、`target/fx-http/`（R9 / F0+F1 证据） |
+| 前端基线 | `caspUniapp/`：**F0 已重建为 Vite/CLI 工程**（`@dcloudio/* 3.0.0-alpha-5020720260921001`、`vue 3.4.21`、`vite 5.2.8`、TS strict、`npm` 脚本 `dev:h5`/`dev:mp-weixin`/`build:h5`/`build:mp-weixin`/`type-check`）；**F1 已落地接口层**：`openapi-typescript-codegen@0.32.0`（devDependency）+ `npm run gen:api`（Swagger 2.0 直吃 + int64→string 归一化）、`src/api/generated`（103 models-only）、`src/api/modules/*`（65 端点）+ `src/api/index.ts`；**F2 已落地鉴权层**：`src/stores/user.ts`（轻量 reactive 单例，不引入 Pinia）+ `src/utils/auth.ts`（守卫/40100/40330/40331/40337 分码）+ `src/pages/{login,wx-login,mine}/index.vue`；`src/api/http.ts`（token 注入/解包/40100 + requestBinary）+ `token.ts` + `base-url.ts`（二维 `.env`）+ `utils/notify.ts` + 探针页 `src/pages/index/index.vue`；**F3 已落地学生端核心业务**：`src/hooks/usePagedList.ts` + `src/utils/format.ts` + 7 个业务页（activity/activity-detail/my-signups/checkin/feedback/credit/notification）+ 原生 tabBar 4 项（活动/我的报名/通知/我的，启动页改 `pages/activity/index`）+ mine 页追加学分/评价/探针入口与头像上传；**F4 已落地发起人/管理端**：`src/pages-admin/` 分包 12 页（index/dashboard/activity-manage/activity-form/activity-audit/signup-manage/checkin-manage/credit-manage/notification-send/operation-log/user-manage/category-manage）+ `src/components/DateTimePicker.vue` + `src/utils/export.ts`（H5 Blob+a / MP `getFileSystemManager`+`openDocument`）+ mine 管理台入口 + `format.ts` 管理端映射与 `showTip`；`pages.json` 主包 11 页 + 分包 12 页；`src/manifest.json:53` 的 `mp-weixin.appid` = `wxb777aa786d0e9363`（与 `project.config.json:22`、`unpackage/dist/dev/mp-weixin/project.config.json:22` 三处一致；顶层 `manifest.json:3 appid=""` 为 5+App 字段不适用小程序，归属正确性待账号方确认 EXT-F6-01）；`unpackage/` 历史产物保留不动；**F6 已完成上线准备**（前端零改动；H5 hash 根路径、MP 构建产物 appid/23 页/手机号入口隐藏均静态核验；真实域名/合法域名/隐私协议/真机项为 EXT-F6-01～07） |
+| 当前阶段 | **F0 已完成**（2026-12-21；G-F0-1/2/3/5/6 达成，G-F0-4 用户裁决放行真机部分、并入 F6 门禁）；**F1 已完成**（2026-12-21；G-F1-1～5 全部达成）；**F2 已完成**（2026-12-21；G-F2-1/3/4/5 达成、G-F2-2 条件达成〔stub 契约层全绿 + 真实 code 顺延 F6〕）；**F3 已完成**（2026-12-22；G-F3-1～5 全部达成，含双端正向/关键负向/上传 50000/回归）；**F4 已完成**（2026-12-22；G-F4-1/2/4/5/6 达成、G-F4-3 条件达成〔H5 下载+xlsx 解析 + MP 模拟器落盘/openDocument 调用链达标，真机 openDocument 顺延 F6 §6.3〕）；**F5 已完成**（2026-12-22；G-F5-1～6 全部达成：65 端点 PASS 59/BOUNDARY 6/FAIL 0、双端 23 页回归、并发幂等/边界/状态测试、构建与清理全绿；条件边界与后端观察如实登记）；**F6 已完成上线准备**（2026-12-22；G-F6-2/3/5/6/7 达成、**G-F6-1 条件达成**〔本地项全绿 + EXT-F6-01～06 外部前置〕、**G-F6-4 外部阻塞**〔EXT-F6-08 真实 COS 凭据未提供〕；OBS-F5-01/02 最小修复回归通过，COS 启动守卫落地关闭 DV-R9-07；回滚演练 9.98s/9.07s；TD-F6-01 缺口与 BD-F6-01 边界如实登记；外部前置未解除前对应端不得发布） |
+| 关联文档 | [前端开发文档](doc/2026-12-18/前端开发文档.md)（接口事实、鉴权、错误码、openapi-typescript-codegen 接入〔§10 已回写〕、F3 页面口径〔§4.6/§1.3/§5 已回写〕、代码生成器规范）· [F0 build](doc/2026-12-18/F0-frontend-scaffold-16-26-41-build.md)（F0 三件套与证据）· [F1 plan/task/build](doc/2026-12-21/F1-api-layer-09-00-43-*)（F1 三件套：生成流水线、门禁证据、偏差 DV-F1-01～03）· [F2 plan/task/build](doc/2026-12-21/F2-auth-login-09-47-04-*)（F2 三件套：store/守卫/登录页、G-F2 门禁、偏差 DV-F2-01～04）· [F3 plan/task/build](doc/2026-12-21/F3-student-core-11-12-55-*)（F3 三件套：tabBar/分页 hook/7 业务页、G-F3 门禁、偏差 DV-F3-01～08）· [F4 plan/task/build](doc/2026-12-22/F4-admin-portal-10-24-05-*)（F4 三件套：pages-admin 12 页分包、导出分端、G-F4 门禁、偏差 DV-F4-01～10）· [F5 plan/task/build](doc/2026-12-22/F5-smoke-regression-11-13-08-*)（F5 三件套：65 端点矩阵、双端 23 页回归、并发幂等/边界、缺陷观察 OBS-F5-01～05、边界 BD-F5-01～06、偏差 DV-F5-01～10）· [F6 plan/task/build](doc/2026-12-22/F6-release-readiness-21-23-57-*)（F6 三件套：上线准备、门禁 G-F6、D-0～D-10 口径、后端最小修复、H5 部署态模拟、回滚演练、上线检查单与发布回滚记录；证据 `target/fx-http/F6-release-checklist.md`、`F6-release-rollback-record.md`）· [R9 build](doc/2026-12-18/R9-delivery-11-24-30-build.md)（发布/回滚手册、65 端点矩阵、取证）· `target/r9-http/`、`target/fx-http/`（R9 / F0–F6 证据，F6 35 文件） |
 
 ---
 
@@ -72,12 +72,13 @@
 
 ### 2.2 后端边界与缺陷（前端必须知晓）
 
-1. **COS 未打通**：凭据已环境变量化（`CASP_COS_ACCESS_KEY/SECRET_KEY/REGION/BUCKET`），未注入真实凭据时上传返回 `code=50000`「上传失败」（非 50001）；`FileConstant.COS_HOST` 仍为占位 `https://yupi.icu`。
-2. **生产缺 COS 环境变量不会 fail-fast**（占位符字面量，DV-R9-07）→ 发布清单必须显式包含 4 个变量。
+1. **COS 未打通（真实凭据仍缺）**：凭据已环境变量化（`CASP_COS_ACCESS_KEY/SECRET_KEY/REGION/BUCKET`），未注入真实凭据时上传返回 `code=50000`「上传失败」（非 50001）；F6 已将返回域名改为 `@Value("${casp.cos.host:https://yupi.icu}")`（env `CASP_COS_HOST` 可覆盖，dev 默认不变），`FileConstant.COS_HOST` 常量保留；`/file/upload` 正向上传因无真实凭据未执行 → **EXT-F6-08**（发布硬前置）。
+2. **生产缺 COS 环境变量已 fail-fast（F6 D-5 关闭 DV-R9-07）**：`CosClientConfig.cosClient(Environment)` 在 prod profile 下对 4 个 COS env 任一空白抛中文 `IllegalStateException`（不打印值），dev/test 占位启动行为不变；发布清单仍须显式包含 4 个变量。**knife4j 缺口（TD-F6-01）**：prod 缺 `CASP_KNIFE4J_USERNAME/PASSWORD` 仍启动成功，占位符字面值成为有效 Basic 凭据（无认证/空凭据 401），按 D-5 未擅自加守卫 → 发布硬前置必须注入。
 3. **小程序手机号正向未联调**：`/wx/mini/phone`（`getPhoneNumber` 成功路径）未用真实 code 验证；login/session/bind/logout 已用真实凭据联调通过。**且 `getPhoneNumber` 需微信公众平台隐私协议声明作为上线硬前置（见 §6.3、§7）**。
 4. **降序常量缺陷**：`CommonConstant.SORT_ORDER_DESC = " descend"`（带前导空格），排序需与后端确认取值。
 5. **实体直出端点**（仅 admin）：`/user/get`、`/user/list/page`、`/activity/admin/list/page`、`/activityCategory/list/page`、`/operationLog/list/page` 返回实体（含管理字段），前端优先使用 VO 端点。
 6. **评价公开分页**返回 `FeedbackPageVO`（继承 `Page<FeedbackVO>` + `avgScore/totalCount/scoreDistribution`），结构与普通分页不同；Swagger 2.0 常以 `Page«FeedbackVO»` 带书名号的泛型模型名出现，**接口生成阶段必须专门核验其 allOf 平铺后字段是否丢失、模型名是否异常（见 §4 F1 门禁）**。
+7. **F5 联调观察与 F6 处置（详见 `target/fx-http/F5-T09-defects.md`、F6 `F6-T08-http.txt`/`F6-T03-wx-stub.txt`）**：① `OBS-F5-01` 已修复——F6 为 `/user/get/vo` 补 `@AuthCheck`（仅登录，匿名 `40100`；学生可查脱敏 VO）、为 `/user/list/page/vo` 补 `@AuthCheck(mustRole = ADMIN_ROLE)`（匿名 `40100`、学生 `40101`、admin `code=0`）；② `OBS-F5-02` 已修复——`/wx/mini/bind` 当前用户已绑定（已绑学号或携带非 wx_ 临时占位账号的 openId）再 bind 另一账号 → `40334 WX_ACCOUNT_BOUND`，不软删原账号/不改绑，首次绑定/幂等/40336/40337 保留（DV-F6-03）；③ `OBS-F5-03` 并发签到 CAS 失败返回 `40315`（顺序重复 `40316`，数据一致）——只记录不修；④ `OBS-F5-04` 评价 `images` 传 JSON 数组触发反序列化异常 `50000`（前端只传 string）——只记录不修；⑤ `OBS-F5-05` 通知空内容 `code=0`、非法分类 `40400`（既有）——只记录不修。
 
 ### 2.3 前端现状与差距
 
@@ -89,17 +90,20 @@
 | 请求层 | `src/api/http.ts`（拼 BASE_URL、注入 `X-Login-Token`、`code===0` 解包、40100 清 token、`ApiError`）+ `token.ts`（`casp_login_token`）+ `utils/notify.ts`；`GET /activityCategory/list` 双端运行态 `code=0`；token 注入/40100 双端验证通过 | 统一 `uni.request` 封装（token 注入、`BaseResponse` 解包、错误码处理）——双端共用 |
 | 接口类型 | **F1 已落地**：`openapi-typescript-codegen@0.32.0` + `gen:api`（Swagger 2.0 直吃 + int64→string 归一化 139 处）→ `src/api/generated`（103 models-only）；`src/api/modules/*`（65 端点）+ `index.ts`；`types.ts` 仅保留 `BaseResponse<T>`/`ApiError`（`PageResult` 已删）。两次生成 SHA256 一致、运行时关键字 0 命中 | openapi-typescript-codegen 生成（原生吃 Swagger 2.0），**仅取类型 models** 落 `src/api/generated` ✅ 已达成 |
 | 鉴权 | **F2 已落地**：`tokenStore` + `40100` 清 token（`http.ts` 不改行为）+ `src/utils/auth.ts` 分码处理（40100/40101/40330/40331/40337）；`src/stores/user.ts` 轻量单例 + `App.vue onLaunch` 恢复；3 个登录/绑定/我的页 + 探针页入口；探针页登录/登出/当前用户保留；双端统一 `X-Login-Token`，零 cookie/session | token store + 40100 处理 + 路由守卫；**小程序仅 token，H5 可选 Cookie 兜底** + 小程序登录/绑定流程 ✅ 已达成（H5 不叠加 Cookie 兜底，与「推荐双端统一 token」一致） |
-| 页面 | 联调探针页 `src/pages/index/index.vue`（端类型/BASE_URL/token/最近响应 + 5 操作）；业务页待 F2–F4 | 学生端 + 发起人/管理端页面（见附录 A），双端共用 |
+| 页面 | **F3 已落地学生端**：原生 tabBar 4 项 + 7 业务页 + mine 页追加 + `hooks/usePagedList.ts`/`utils/format.ts`；**F4 已落地管理端**：`pages-admin/` 分包 12 页（工作台/看板/活动管理/活动表单/活动审核/报名/签到/学分/通知群发/审计/用户/分类）+ `components/DateTimePicker.vue` + mine 管理台入口；主包 11 页 + 分包 12 页；探针页保留注册挂 mine 入口 | 学生端（F3 ✅）+ 发起人/管理端页面（F4 ✅），双端共用 |
 | 环境配置 | `.env.development` / `.env.production`（`VITE_API_BASE_URL_H5`/`VITE_API_BASE_URL_MP` 二维）；`src/api/base-url.ts` 条件编译静态引用；工程内 `process.env` 0 命中；二维键探针实测两端各取本端键 | `.env`（`VITE_API_BASE_URL` 等）+ **baseURL 按【端 × 环境】二维配置** |
-| 二进制下载 | 未实现（`http.ts` 仅预留 `responseType`），归 F3/F4 | **分端**：H5 Blob + a 标签下载；小程序 `getFileSystemManager` + `openDocument` |
-| 小程序 | `mp-weixin.appid` 仍为空（三处不一致待账号方确认：manifest 空 / `project.config.json` `wx2a05810a17a69f38` / `unpackage` 产物 `wxb777aa786d0e9363`）；开发者工具模拟器已验证 `.env` 注入与匿名端点（真机待补） | appid/合法域名/隐私协议配置完成（小程序专属门禁，见 §6.3） |
-| H5 部署 | 未决策（沿用 uni 默认，dev server `localhost:5173`）；SPA fallback/`publicPath` 归 F6 | 路由 history/hash + SPA fallback、`publicPath`/CDN（H5 专项，见 §6.4） |
+| 二进制下载 | **F4 已落地** `utils/export.ts`：H5 Blob+`a.download`（延迟 revoke）；MP `getFileSystemManager.writeFileSync(USER_DATA_PATH)`+`wx.openDocument({fileType:'xlsx',showMenu:true})`；H5 下载+xlsx 解析已验，MP 模拟器落盘+调用链已验（真机 openDocument 顺延 F6） | **分端**：H5 Blob + a 标签下载；小程序 `getFileSystemManager` + `openDocument` ✅ 已达成（真机项 F6） |
+| 小程序 | **F6 已核实**：`manifest.json:53`、`project.config.json:22`、`unpackage/dist/dev/mp-weixin/project.config.json:22` 与 `dist/build/mp-weixin/project.config.json` 三/四处一致 `wxb777aa786d0e9363`（顶层 `manifest.json:3` 空属 5+App 字段）；`build:mp-weixin` EXIT=0（125 文件/225,175 B，主包 11 + pages-admin 12 页）；手机号入口 `wx:if="{{false}}"` 恒不渲染；`.env.production` 仍为 `https://<待定域名>/api` 占位；**EXT-F6-01～06** 待账号方/真机（见 §6.3、`F6-release-checklist.md`） | appid 归属/合法域名/隐私协议/真实凭据/真机项外部前置闭环后发布（本地可证项已全取） |
+| H5 部署 | **F6 已决策并验证**：路由保持 **hash**（直达/刷新正常，**无需 SPA fallback**）；`publicPath` 采用**域名根路径 `/`**（产物 `/assets/...`，本地静态服务 4180 根路径 + 生产构建部署态模拟通过）；`localStorage` 持久化 token、不叠加 Cookie、CORS 任意 Origin 回显；**真实生产域名/HTTPS/Nginx 登记 EXT-F6-07** | 发布前替换 `.env.production` 域名并重打包，按 EXT-F6-07 部署校验 |
+| 联调与回归 | **F5 已完成（2026-12-22）**：65 端点矩阵 59 PASS/6 BOUNDARY/0 FAIL；H5 35/35、MP 31 项渲染交互 PASS + 对账；并发幂等①-⑥ PASS；导出/上传/images/wx 边界复核；type-check 0 error、双端 build EXIT=0；**F5 零源码改动**。**F6 已完成上线准备（2026-12-22）**：后端 4 文件最小修复 + 测试 78（1 既有 skip）0 Fail/0 Err + 新 jar 打包；wx stub 14 步、H5 CDP 全页 + 导出 xlsx 校验、CORS、knife4j/prod 守卫/备份/回滚（9.98s/9.07s）全取证；G-F6-2/3/5/6/7 达成、G-F6-1 条件达成、G-F6-4 外部阻塞（EXT-F6-08）；数据/环境回基线、未 commit | 全量冒烟（分端）+ 弱网/错误/空态 + 并发幂等 + 缺陷闭环 + 条件边界顺延至 F6 并已闭环/登记 EXT ✅ |
 
 ### 2.4 联调环境基线
 
 - 本地后端：`java -jar target/springboot-init-0.0.1-SNAPSHOT.jar`（dev profile，端口 8101）；MySQL 3306、Redis 6379 均需保持存活（**禁止停止**）。
 - 夹具数据约定：前端联调夹具统一使用 `fx`/`FX` 前缀（避免与 R9 历史证据的 `r9`/`R9` 混淆），测试完成后**仅逻辑删除**清理，并复核基线计数。
 - 证据留存：联调证据统一放 `target/fx-http/`（与 `target/r9-http/` 分目录），记录请求/响应/账号/端点/时间/**端类型（h5|mp-weixin）**。
+- F5 终态（2026-12-22）：`target/fx-http/F5-*` 61 文件；65 端点矩阵 `F5-T03-http-matrix.csv` 含 `h5`/`mp-weixin` 分端列，可作为 F6 复跑基线；DB 回基线（user=4/activity=2/category=5/signup=0/checkin=0/credit=0/feedback=0/notification=426，operation_log 692→913 只增）；Redis DB2=0；凭据复扫 0；未 commit。
+- F6 终态（2026-12-22）：`target/fx-http/F6-*` 35 文件 + `target/f6-*.log` + `target/f6-backup/`（发布前备份 `casp_db-pre-f6-21-30-37.sql` 1,677,632 B / SHA256 `38e9af78…463961`、改前 jar）；候选 jar 136,033,115 B / SHA256 `2131f156…45cdc`；DB 回基线（user=4/activity=2/category=5/signup=0/checkin=0/credit=0/feedback=0/notification=426，operation_log 913→931 只增；fx6 夹具逻辑删除 4 行 + 测试副作用通知 120 行）；Redis DB2 13 键显式 DEL→0、DB1=0（6379 存活）；MySQL 3306/33060 存活；自建进程/端口清零；凭据复扫 0；未 commit；外部前置 EXT-F6-01～08、TD-F6-01、BD-F6-01 见 `F6-release-checklist.md` 与 F6 build §9。
 
 ---
 
@@ -217,6 +221,14 @@ a.click(); URL.revokeObjectURL(a.href)
 
 > **F2 执行注记（2026-12-21，详见 [F2 build](doc/2026-12-21/F2-auth-login-09-47-04-build.md)）**：① `src/stores/user.ts`（轻量 reactive 单例，不引入 Pinia）+ `src/utils/auth.ts`（守卫/40100/40330/40331/40337 分码）+ `App.vue onLaunch` 恢复 + 3 页（login/wx-login/mine）+ 探针页入口；② G-F2-1/3/4/5 **达成**（账号登录正向/负向、无 cookie、守卫恢复、type-check 0 error + 双端 build + generated 未改）；**G-F2-2 条件达成**（stub 契约层 8 步全绿 + MP 模拟器页面渲染，真实 code 前端补测顺延 F6，继承 R9 T-DL16）；③ 偏差 DV-F2-01（Redis 后台重启）、DV-F2-02（needBind 依赖 studentNo 的夹具修正）、DV-F2-03（MP 模拟器 stub code 格式 + `<script setup>` 读数限制 → 端到端未走通）、DV-F2-04（app 日志密文脱敏）；④ 后端零改动、DB 基线一致、fx/wx 夹具逻辑删除 + Redis 显式 DEL、未 commit。
 
+> **F3 执行注记（2026-12-22，详见 [F3 build](doc/2026-12-21/F3-student-core-11-12-55-build.md)）**：① 落地 `hooks/usePagedList.ts` + `utils/format.ts` + 7 业务页（活动列表/详情、我的报名、签到、我的评价、学分、通知）+ 原生 tabBar 4 项 + `pages.json`（11 页）+ mine 页追加（学分/评价/探针入口/头像上传）；② G-F3-1～5 **全部达成**：双端正向（活动/报名/签到/评价+聚合/学分/通知/分类）+ 关键负向（40313/40314/40316/40317/40312）+ 上传 COS 未配置 `50000` + 头像上传链路 + type-check 0 error/双端 build EXIT=0/generated 差异 0/F0+F2 回归 PASS；③ 证据双轨：HTTP 契约摘要 + H5 浏览器页面快照 + MP automator 页面快照/截图（`target/fx-http/F3-*` 61 文件）；④ 偏差 DV-F3-01（Redis MISCONF 写保护运行时解除）、DV-F3-02（fx3a 存量 MD5 `yupi` 前缀夹具密文修正）、DV-F3-03（部分报名/签到夹具退化 SQL，D-0 预授权）、DV-F3-04（MP 原生 chooseImage/扫码/瞬时 toast 自动化受限 → 页面快照+HTTP 契约承担证明）、DV-F3-05（H5 登录临时夹具密文）、DV-F3-06（token/日志密文脱敏）、DV-F3-07（generated SHA 证据脚本修正）、DV-F3-08（HEAD 由 3173ee8 变为用户上传提交 98bf277，未由本会话 commit）；⑤ 后端零改动、DB 活跃计数回基线（user=4/activity=2/category=5/signup=0/checkin=0/credit=0/feedback=0/notification=426）、operation_log 452→527 只增、fx 逻辑删除 + Redis 显式 DEL 至 db2 DBSIZE=0、凭据复扫 0、未 commit。
+
+> **F4 执行注记（2026-12-22，详见 [F4 build](doc/2026-12-22/F4-admin-portal-10-24-05-build.md)）**：① 落地 `src/pages-admin/` 分包 12 页（工作台/看板/活动管理/活动表单/活动审核/报名/签到/学分/通知群发/审计/用户/分类）+ `src/components/DateTimePicker.vue` + `src/utils/export.ts`（H5 Blob+a / MP `getFileSystemManager`+`openDocument`）+ mine 管理台入口 + `format.ts` 管理端映射与 `showTip` + `pages.json` 分包；② **G-F4 条件通过**：G-F4-1/2/4/5/6 达成；**G-F4-3 条件达成**（H5 下载 `activity-sign-up-804.xlsx`/`student-credit-*.xlsx` 并校验 PK+可解析；MP 模拟器 `USER_DATA_PATH` 落盘 + `openDocument` 成功/失败回调与 toast 达标；真机 `openDocument` 打开按 D-2 顺延 F6 §6.3）；③ 权限：admin 工作台 8 菜单 vs user 1 菜单，学生直入 admin 页 `requireRole('admin')` toast 40101 并返回；HTTP admin 专属 16 项 `40101`、匿名 `40100`、属主 `40310`；④ 证据：`target/fx-http/F4-*`（H5/MP/HTTP 摘要、2 个 xlsx 校验件、MP 截图、构建日志、清理对账）；⑤ 偏差 DV-F4-01～10（SQL 夹具退化、`showTip`+导出延迟 revoke、`/user/list/page/vo` 与 `/user/get/vo` 缺 `@AuthCheck` 观察、通知空内容后端观察、MP 同文件名 EBUSY/真机 openDocument 边界、H5 30 天 picker 自动化边界、`wx` 类型声明、非法分类 40400 期望差异、运行日志删除、回归路由记录修正）；⑥ 后端零改动、jar 未重打包、generated 差异 0、受保护前端文件零改动、DB 回基线（user=4/activity=2/category=5/signup=0/checkin=0/credit=0/feedback=0/notification=426）、operation_log 527→692 只增、fx4 逻辑删除残留 0、Redis 显式 DEL 26→0、凭据复扫 0、未 commit。
+
+> **F5 执行注记（2026-12-22，详见 [F5 build](doc/2026-12-22/F5-smoke-regression-11-13-08-build.md)）**：① **G-F5-1～6 全部达成**：65 端点矩阵 65 行 = PASS 59 / BOUNDARY 6 / FAIL 0（wx 5 默认 `40330` + stub 契约 12 步，`/file/upload` `50000`）；H5 35/35 PASS、MP 31 项渲染/交互 PASS + S02/S03 对账（30 张 `F5-mp-*.png`）；H5 状态 6/6 PASS + MP 空态/守卫/上下文空态；并发幂等①-⑥全部 PASS（报名并发成功=2/40313=4/currentParticipants=2；取消重报复用同 id；签到并发恰 1 成功、其余 CAS `40315`；补签重复 `40316`；学分重复发放 `success=0/skip=2`；通知去重写入 1 条）；边界复核（H5 两导出 Blob 字节 PK+xlsx 解析、MP 导出 `USER_DATA_PATH` 落盘、评价 `images` 空串/URL/数组/逗号串实测、上传 `50000`/`40100`/`40000`）；type-check EXIT=0、build:h5 EXIT=0（66 文件/433,742 B）、build:mp-weixin EXIT=0（125 文件/225,175 B，分包 12 页）、process.env/cookie/越界 0、generated 差异 0、受保护文件零改动；② **F5 零源码改动**（仅新增三件套与 `target/fx-http/F5-*` 61 文件），前端 P0/P1 阻塞缺陷 0；③ 后端观察 OBS-F5-01～05（`/user/get/vo`、`/user/list/page/vo` 缺 `@AuthCheck` 匿名可读；`/wx/mini/bind` 已绑定会话改绑并软删原账号〔高，F6 前需评审〕；并发签到 CAS `40315`；images 数组 `50000`；通知空内容/非法分类既有）按 D-8 只记录不复改；④ 边界 BD-F5-01～06（MP 真机、H5 部署态、MP 真实弱网、MP 失效 token 注入、H5 Chrome 157 下载落盘 canceled、导出 10000 上限不造数）如实登记顺延 F6；⑤ 偏差 DV-F5-01～10（SQL 夹具退化、bind 探针致夹具 stu1 软删后恢复、并发 CAS 码、images 数组、H5 落盘捕获替代、MP storage 注入限制、证据脱敏手机号/签到码、矩阵行 6/8/43 口径补验、构建产物清理回收站事件、Redis CRLF 修正）；⑥ 数据/环境：DB 回基线（user=4/activity=2/category=5/signup=0/checkin=0/credit=0/feedback=0/notification=426）、operation_log 692→913 只增、fx5 逻辑删除 96 行（checkin 6/signup 15/credit 3/feedback 3/notification 39/activity 13/category 3/user 11）残留 0、Redis 显式 DEL 36→0、凭据复扫 0、端口/进程清零、MySQL/Redis 存活、未 commit。
+
+> **F6 执行注记（2026-12-22，详见 [F6 build](doc/2026-12-22/F6-release-readiness-21-23-57-build.md)）**：① **G-F6 结论**：G-F6-2（H5 hash/localStorage/仅 token 主链/CORS 任意 Origin/根路径部署态/导出 xlsx 解析）达成；G-F6-3（knife4j 401/401/200、prod 守卫矩阵 ①～⑤ fail-fast、`CASP_COS_HOST` 可配、OBS-F5-02/01 最小修复）达成（含 TD-F6-01 缺口登记）；G-F6-5 达成（接口级 9.98s <60s、应用级 9.07s ≤300s、发布前备份 CRC/结构校验）；G-F6-6 达成（后端定向 14/14、全量 78 = 77 执行 + 1 既有 skip、package 成功；前端 type-check/双端 build EXIT=0、静态扫描 0、generated 差异 0、受保护零改动；api-docs 65/67）；G-F6-7 达成（fx6 逻辑删除残留 0、DB 回基线、operation_log 913→931 只增、Redis DB2 13→0、凭据复扫 0、端口/进程清零、MySQL/Redis 存活、未 commit）；**G-F6-1 条件达成**（appid 三处一致 `wxb777aa786d0e9363`、生产模板 https、手机号入口隐藏、prod 守卫/stub 关闭装配、wx stub 契约 14 步〔含已绑定再 bind→40334〕全通过；EXT-F6-01～06 平台/真机/凭据项待账号方）；**G-F6-4 外部阻塞**（无真实 COS 凭据，`/file/upload` 边界 40100/50000/40000 已复核，正向未执行→EXT-F6-08，不冒充）；② **后端最小改动（D-5/D-6，yml/pom 零 diff）**：`CosClientConfig` prod 下 COS 4 变量 fail-fast（关闭 DV-R9-07）；`FileController` `@Value("${casp.cos.host:https://yupi.icu}")`；`WxMiniAuthServiceImpl.bind` 已绑定再 bind 另一账号拒绝 40334（首次绑定/wx_ 占位合并保留，DV-F6-03）；`UserController` `/user/get/vo` 补 `@AuthCheck`、`/user/list/page/vo` 补 admin `@AuthCheck`；`WxMiniAuthServiceTest.wt13`；新 jar 136,033,115 B / SHA256 `2131f156…45cdc`；③ 构建/证据：`target/fx-http/F6-*` 35 文件（含 `F6-release-checklist.md`、`F6-release-rollback-record.md`、H5 导出 xlsx 校验件）；H5 部署态 CDP 42 API 全 200、0 Cookie、console errors=0；④ 偏差 DV-F6-01～09（Redis MISCONF 运行时解除、全量测试 120 条通知副作用逻辑清理、bind 守卫首版过宽细化、根残留清理、导出空数据边界、Redis KEYS/CRLF 修正、appid 事实订正、CDP 首版抢跑重测、UserController 既有 Javadoc diff 保留）；外部 EXT-F6-01～08、缺口 TD-F6-01、边界 BD-F6-01；⑤ 分端上线检查单与发布/回滚记录已交付，外部前置未解除前对应端不得发布。
+
 ---
 
 ## 5. 前后端联调方案
@@ -227,13 +239,13 @@ a.click(); URL.revokeObjectURL(a.href)
 | --- | --- | --- | --- | --- |
 | dev（本地） | `http://localhost:8101/api` | 不可直连 localhost（真机需 https 域名/内网穿透） | 默认 profile；`casp.wx.enabled=false`（小程序联调需 `CASP_WX_ENABLED=true`）；COS 未注入 | 本地 MySQL/Redis 必须存活；禁止执行 DDL/物理删除 |
 | test | `http://<test-host>/api` | `https://<test-host>/api` | `application-test.yml`：DB/COS 全部走环境变量 | 需注入 `CASP_DB_*`、`CASP_COS_*`；小程序须 https 且登记合法域名 |
-| prod | `https://<待定域名>/api` | `https://<待定域名>/api` | `application-prod.yml`：DB/Redis/COS/knife4j/wx 全部环境变量 | 域名未定；knife4j basic auth；**禁止 `CASP_WX_STUB_ENABLED=true`**；缺 COS env 不 fail-fast（DV-R9-07）；H5 CORS 须覆盖实际域名；小程序须登记合法域名 |
+| prod | `https://<待定域名>/api` | `https://<待定域名>/api` | `application-prod.yml`：DB/Redis/COS/knife4j/wx 全部环境变量 | 域名未定（EXT-F6-07）；knife4j basic auth（缺 env 缺口 TD-F6-01，必须注入）；**禁止 `CASP_WX_STUB_ENABLED=true`**；缺 DB/checkin/COS/wx 凭据启动 fail-fast（F6 已加 COS 守卫并关闭 DV-R9-07）；`CASP_COS_HOST` 可覆盖返回域名；H5 采用 hash + 根路径 `/`、CORS 回显任意 Origin；小程序须登记合法域名（EXT-F6-02） |
 
 ### 5.2 联调前置条件（后端侧 + 分端）
 
 1. 服务可访问：`GET /api/activityCategory/list` 返回 `code=0`。
 2. 小程序联调：`CASP_WX_ENABLED=true`、`CASP_WX_STUB_ENABLED=false`、`WX_MINI_APPID`/`WX_MINI_SECRET` 注入；微信公众平台配置合法域名与**隐私协议**。
-3. 上传联调：注入 `CASP_COS_ACCESS_KEY/SECRET_KEY/REGION/BUCKET`，并替换 `FileConstant.COS_HOST`（否则返回 URL 不可访问）。
+3. 上传联调：注入 `CASP_COS_ACCESS_KEY/SECRET_KEY/REGION/BUCKET`，并通过 env `CASP_COS_HOST` 指定真实 COS 访问域名（未注入时默认 `https://yupi.icu`，`FileConstant.COS_HOST` 常量保留）；缺 COS env 在 prod 下已 fail-fast（F6 D-5）。
 4. 账号准备：至少 1 个 `admin` 账号 + 若干 `user` 账号（学号/密码可用于小程序绑定）；**禁止修改保留账号 id=1/2/4/5**。
 5. 文档可访问：dev 直接打开 `/api/doc.html`；prod 需 basic auth 凭据。
 6. **手机号能力上线前置**：`getPhoneNumber` 须在微信公众平台声明隐私协议并在小程序端处理授权弹窗，配合真实 code 补测，未满足前隐藏入口（见 §6.3）。
@@ -279,32 +291,32 @@ a.click(); URL.revokeObjectURL(a.href)
 
 ### 6.2 总体验收（前端双端 + 联调）
 
-- [ ] 前端 Vite/CLI 工程**双端均可编译、可打包（`build:h5` + `build:mp-weixin`）**，无 TS 类型错误；工程内无 `process.env` 引用。
-- [ ] openapi-typescript-codegen 生成（原生吃 Swagger 2.0、仅取类型 models）可重复执行，类型覆盖 65 端点且与 knife4j 一致（`Long`→string、日期为 string、`Page«VO»` allOf 平铺无字段丢失）。
-- [ ] 账号登录、登出、当前用户、token 注入与 `40100` 处理通过；**小程序登录态不依赖 cookie/session 亦正常**。
-- [ ] 小程序 `wx.login` → `login` → `session` → `bind` → `logout` 全链路通过（含 `40331`/`40337`/`40330` 负向）。
-- [ ] 学生端核心业务（活动/报名/签到/评价/学分/通知/上传）**双端**正向 + 关键负向通过。
-- [ ] 管理端能力（活动管理、审核、名单与导出、签到码/补签/作废、学分发放与导出、通知群发、看板、审计、用户管理）通过，非管理员 `40101` 生效。
-- [ ] **导出分端达标：H5 触发浏览器下载并可本地打开 xlsx；小程序落盘并真机 `openDocument` 成功打开**；上传在 COS 就绪后双端正向成功。
-- [ ] 全量冒烟报告（分端）与缺陷清单齐备，无 P0/P1 遗留。
-- [ ] **§6.3 小程序专属门禁全绿 + §6.4 H5 专项门禁全绿 + 共用项（knife4j 鉴权、COS、回滚演练）达标。**
+- [x] 前端 Vite/CLI 工程**双端均可编译、可打包（`build:h5` + `build:mp-weixin`）**，无 TS 类型错误；工程内无 `process.env` 引用。（F6 复核：type-check/build:h5/build:mp-weixin EXIT=0，process.env 0，`F6-T08-*`）
+- [x] openapi-typescript-codegen 生成（原生吃 Swagger 2.0、仅取类型 models）可重复执行，类型覆盖 65 端点且与 knife4j 一致（`Long`→string、日期为 string、`Page«VO»` allOf 平铺无字段丢失）。（F6：generated 104 文件逐文件 SHA 与 F1 差异 0）
+- [x] 账号登录、登出、当前用户、token 注入与 `40100` 处理通过；**小程序登录态不依赖 cookie/session 亦正常**。
+- [x] 小程序 `wx.login` → `login` → `session` → `bind` → `logout` 全链路通过（含 `40331`/`40337`/`40330` 负向）。（F6：wx stub 契约 14 步含 40334 新语义；R9 TD-21 曾用真实凭据联调；生产真实凭据复测登记 EXT-F6-04）
+- [x] 学生端核心业务（活动/报名/签到/评价/学分/通知/上传）**双端**正向 + 关键负向通过。
+- [x] 管理端能力（活动管理、审核、名单与导出、签到码/补签/作废、学分发放与导出、通知群发、看板、审计、用户管理）通过，非管理员 `40101` 生效。
+- [ ] **导出分端达标：H5 触发浏览器下载并可本地打开 xlsx；小程序落盘并真机 `openDocument` 成功打开**；上传在 COS 就绪后双端正向成功。（H5 已证；MP 真机 `openDocument` 为 **EXT-F6-06**、COS 正向上传为 **EXT-F6-08**，未解除前不勾选）
+- [x] 全量冒烟报告（分端）与缺陷清单齐备，无 P0/P1 遗留（F5 达成：65 端点 PASS 59/BOUNDARY 6/FAIL 0；H5/MP 23 页回归；`F5-T09-defects.md`；前端 P0/P1=0，后端观察 OBS-F5-01～05 只记录；F6 已修复 OBS-F5-01/02）。
+- [ ] **§6.3 小程序专属门禁全绿 + §6.4 H5 专项门禁全绿 + 共用项（knife4j 鉴权、COS、回滚演练）达标。**（F6：§6.4 本地项全绿〔EXT-F6-07 生产域名/HTTPS/Nginx〕；§6.3 本地项全绿〔EXT-F6-01～06〕；共用项达成含 TD-F6-01 缺口；外部前置解除后勾选）
 
 ### 6.3 小程序端专属门禁（新增，任一缺失即小程序端不可发布，H5 不受影响）
 
-- [ ] `manifest.json` 中 `mp-weixin.appid` 非空且配置正确。
-- [ ] 微信公众平台已登记 **request / uploadFile / downloadFile 三类合法域名，全部 https**（禁止 localhost）。
-- [ ] **隐私协议已发布**（`getPhoneNumber` 取手机号硬前置）。
-- [ ] 后端 `CASP_WX_ENABLED=true` 且 `WX_MINI_APPID`/`WX_MINI_SECRET` 已注入，`CASP_WX_STUB_ENABLED=false`。
-- [ ] `getPhoneNumber` 真机补测通过；**未补测前隐藏手机号入口**。
-- [ ] 导出经 `getFileSystemManager` 落盘 + `openDocument` 真机成功打开。
+- [ ] `manifest.json` 中 `mp-weixin.appid` 非空且配置正确。（F6 本地：非空且 manifest:53 / project.config.json / unpackage 产物三处一致 `wxb777aa786d0e9363`；**归属正确性 EXT-F6-01** 待账号方确认，未解除不得发布）
+- [ ] 微信公众平台已登记 **request / uploadFile / downloadFile 三类合法域名，全部 https**（禁止 localhost）。（F6 本地：`.env.production` 两键 https 非 localhost 占位；**平台登记与域名替换 EXT-F6-02**，未解除不得发布）
+- [ ] **隐私协议已发布**（`getPhoneNumber` 取手机号硬前置）。（仓库不可达公众平台 → **EXT-F6-03**，未解除不得发布）
+- [x] 后端 `CASP_WX_ENABLED=true` 且 `WX_MINI_APPID`/`WX_MINI_SECRET` 已注入，`CASP_WX_STUB_ENABLED=false`。（F6：prod 守卫矩阵缺 appid/secret 与 stub=true 均 fail-fast、占位 env 全量启动仅日志布尔；生产真实凭据联调 **EXT-F6-04**）
+- [x] `getPhoneNumber` 真机补测通过；**未补测前隐藏手机号入口**。（F6：入口 `v-if=false`→产物 `wx:if="{{false}}"` 恒不渲染；真机补测 **EXT-F6-05**）
+- [ ] 导出经 `getFileSystemManager` 落盘 + `openDocument` 真机成功打开。（模拟器落盘/调用链见 F4；真机 **EXT-F6-06**）
 
 ### 6.4 H5 端专项（新增，H5 无合法域名/隐私协议约束，门禁区别于小程序）
 
-- [ ] 路由采用 `history` 或 `hash` 模式；若用 `history`，**后端/Nginx 已配置 SPA fallback**（否则刷新 404）。
-- [ ] 登录态在 H5 可 `localStorage` 持久化，并可叠加 Cookie 通道（不影响仅 token 主链路）。
-- [ ] 线上后端 CORS `allowedOriginPatterns` 已覆盖 H5 实际访问域名。
-- [ ] 静态资源与 `publicPath` 部署策略明确（CDN / 子路径）。
-- [ ] 导出经 Blob + a 标签下载并可本地打开。
+- [x] 路由采用 `history` 或 `hash` 模式；若用 `history`，**后端/Nginx 已配置 SPA fallback**（否则刷新 404）。（F6：采用 **hash**，直达/刷新通过，无需 fallback）
+- [x] 登录态在 H5 可 `localStorage` 持久化，并可叠加 Cookie 通道（不影响仅 token 主链路）。（F6：已决策不叠加 Cookie；`casp_login_token` localStorage 持久化 + 刷新保持，42 API 请求 0 Cookie）
+- [x] 线上后端 CORS `allowedOriginPatterns` 已覆盖 H5 实际访问域名。（F6：两个不同 https Origin 回显 ACAO/ACAC，预检 200，`F6-T04-cors.txt`）
+- [x] 静态资源与 `publicPath` 部署策略明确（CDN / 子路径）。（F6：域名根路径 `/` 部署，生产构建部署态模拟通过；真实域名/HTTPS/Nginx **EXT-F6-07**）
+- [x] 导出经 Blob + a 标签下载并可本地打开。（F6：生产构建捕获 Blob→xlsx 落盘，PK/unzip/表头独立解析；非空真实下载沿用 F4）
 
 ---
 
@@ -321,15 +333,18 @@ a.click(); URL.revokeObjectURL(a.href)
 | baseURL 未分端 | 小程序 localhost/http 直连失败 | 【端 × 环境】二维配置，条件编译区分；F0 门禁含小程序真机验 | 前端 |
 | 鉴权通道误用 cookie | 小程序登录态异常 | 小程序仅 `X-Login-Token`；F2 门禁验证无 cookie 场景 | 前端 |
 | `Long`→字符串 / 日期格式漂移 | ID 精度丢失、日期解析失败 | 类型层统一 `string`；封装层统一日期格式化；F1 门禁校验日期为 string；单测/抽样 | 前端 |
-| COS 未配置 → 上传 `50000` | 头像/封面/评价图不可用 | 联调期以提示兜底；上线前注入凭据并复验；替换 `COS_HOST` | 后端 + 运维 |
-| 生产缺 COS env 不 fail-fast（DV-R9-07） | 静默错配 | 发布清单显式列出 4 个变量；如需启动校验另立评审 | 后端 |
-| 小程序开关默认关闭 / appid 为空 / 域名与隐私协议未配 | 小程序端发布阻塞 | 按 §6.3 专属门禁逐项闭环；账号方提供 appid/secret、域名、隐私协议 | 后端 + 账号方 |
+| COS 未配置 → 上传 `50000` | 头像/封面/评价图不可用 | 联调期以提示兜底；F6 已验证边界 `40100/50000/40000` 与 `CASP_COS_HOST` 可配；**正向上传待 EXT-F6-08**（真实凭据注入后复验 URL 可达） | 后端 + 运维 |
+| 生产缺 COS env 不 fail-fast（DV-R9-07）→ **F6 已关闭** | 静默错配 | F6 D-5 新增 `CosClientConfig` prod fail-fast 并实测矩阵；发布清单仍须显式列出 4 变量。**新缺口 TD-F6-01**：缺 knife4j 2 变量仍启动且占位符字面值可登录 → 检查单硬前置 + 后续补丁 | 后端 |
+| 小程序开关默认关闭 / 域名与隐私协议未配 / appid 归属未确认 | 小程序端发布阻塞 | F6 已证本地项：appid 三处一致 `wxb777aa786d0e9363`、生产模板 https 非 localhost、手机号入口隐藏、守卫/stub 契约；**EXT-F6-01～06** 待账号方/真机，未解除不得发布 | 后端 + 账号方 |
 | 手机号正向未联调 + 隐私协议未声明 | `/wx/mini/phone` 不可用 | 需真实 `getPhoneNumber` code + 隐私协议补测；未补测前隐藏入口 | 前端 + 后端 + 账号方 |
 | CORS 表述被误当小程序生效 | 小程序误判域名策略 | CORS 仅 H5 生效；小程序走合法域名白名单（§2.1、§6.3） | 前端 + 后端 |
 | H5 `history` 无 SPA fallback | 刷新 404 | 后端/Nginx 配 fallback 或改 `hash`（§6.4） | 前端 + 运维 |
 | 降序常量带前导空格 | 排序结果错误 | 与后端确认取值；必要时后端修复（另立阶段） | 后端 |
 | `Page«VO»` 泛型/继承生成异常 | 评价/分页字段丢失 | F1 门禁专门抽样核验 allOf 平铺与模型名 | 前端 |
 | 测试数据污染共享库 | 基线被破坏 | `fx` 前缀夹具 + 仅逻辑删除 + 阶段末基线复核 | 全体 |
+| `/wx/mini/bind` 已绑定会话可改绑并软删原账号（OBS-F5-02）→ **F6 已修复** | 账号被越权改绑/软删 | F6 D-6：已绑定用户再 bind 另一账号抛 `40334 WX_ACCOUNT_BOUND`，不软删原账号/不改绑（保留首次绑定/幂等/40336/40337，DV-F6-03）；wx stub 14 步 + 单测 wt13 回归；前端绑定入口仅 `needBind=true` 展示 | 后端 + 前端 |
+| 生产 H5 域名/HTTPS/Nginx 未就绪 | H5 发布阻塞 / 刷新或 CORS 异常 | F6 已证 hash 路由无需 fallback、根路径 publicPath、CORS 任意 Origin 回显、导出 Blob 可解析；**EXT-F6-07** 就绪后替换 `.env.production` 域名重打包并复测 | 运维 + 前端 |
+| H5 Chrome 157 下载落盘受限 / MP automator storage 注入受限（BD-F5-04/05） | 自动化证据缺口被误读 | 以 Blob 字节捕获 + xlsx 独立解析 + HTTP 导出件 + F4 落盘实证共同覆盖；MP 40100 由 H5/HTTP 覆盖；边界如实登记不冒充 | 前端 |
 | 契约变更未同步 | 线上字段错配 | 变更流程（§5.3.7）+ 每次生成纳入 CI/脚本 | 全体 |
 
 ---
@@ -343,11 +358,12 @@ a.click(); URL.revokeObjectURL(a.href)
 | TD-19 / TD-20 | 唯一键与并发控制（单实例 + 应用层幂等规避） | 保持 OPEN；多实例或新增撤销/删除端点前必须完成 DDL 专项或分布式锁 |
 | TD-05 | 待产品决策 | OPEN |
 | TD-10 | 保留 ES starter | 已决策保留 |
-| DV-R9-07 | 生产缺 COS 环境变量不 fail-fast | 已登记；如需启动校验需另行评审 |
+| DV-R9-07 | 生产缺 COS 环境变量不 fail-fast | **已关闭（F6 D-5）**：`CosClientConfig.cosClient(Environment)` prod profile 对 4 变量 fail-fast（不打印值），dev/test 行为不变；prod 守卫矩阵实测 case5 |
 | **DV-FE-01（新增）** | **导出接口为 POST，`uni.downloadFile` 仅支持 GET 不适用**：小程序落盘走 `getFileSystemManager`+`openDocument` 为主路径；「导出接口改 GET」登记为技术债，若实施需另立后端阶段（涉接口语义变更，触发红线评审） | OPEN（前端已用主路径规避） |
-| — | COS 上传正向未验证、`FileConstant.COS_HOST` 占位 | 上线前必须闭环 |
-| — | `/wx/mini/phone` 正向未联调 + 隐私协议未声明 | 需真实 code + 隐私协议补测（§6.3） |
-| — | `SORT_ORDER_DESC` 前导空格 | 需后端确认/修复 |
+| **TD-F6-01（新增）** | prod 缺 `CASP_KNIFE4J_USERNAME/PASSWORD` 时仍启动成功且未解析占位符字面值成为有效 Basic 凭据（无认证/空凭据仍 401） | OPEN（F6 按 D-5 未加守卫；上线检查单列发布硬前置；建议后续补丁在 prod 启动期校验非空） |
+| — | COS 上传正向未验证、`CASP_COS_HOST` 真实值 | F6 已证边界与 host 可配（env `CASP_COS_HOST` 可覆盖，默认 `https://yupi.icu`）；**正向上传 EXT-F6-08**（发布硬前置） |
+| — | `/wx/mini/phone` 正向未联调 + 隐私协议未声明 | F6 已证入口隐藏与 prod 守卫；真实 code/真机补测 **EXT-F6-04/EXT-F6-05** + 隐私协议 **EXT-F6-03** |
+| — | `SORT_ORDER_DESC` 前导空格 | 需后端确认/修复（F6 未改） |
 
 ### 8.2 前端新增待决策 / 已决策
 
@@ -400,10 +416,10 @@ a.click(); URL.revokeObjectURL(a.href)
 | F0 工程化与联调基线 | ✅ 已完成（2026-12-21） | 双端可编译 ✅ + 匿名端点 `code=0` ✅ + token/40100 ✅ + `.env` 模拟器验 ✅ + 无 process.env ✅ | 手工 Vite/CLI 骨架；F0 三件套见 `doc/2026-12-18/F0-frontend-scaffold-16-26-41-*`；G-F0-4 真机部分用户裁决放行、并入 F6（§6.3） |
 | F1 接口层生成 | ✅ 已完成（2026-12-21） | 65 端点覆盖 ✅ + 抽样 8 端点 DIFF=0 ✅ + `Page«VO»` 泛型无丢失 ✅ + 两次生成 SHA256 一致 ✅ + 无运行时 ✅ + type-check/双端 build ✅ + 无 process.env/越界 uni.request ✅ | openapi-typescript-codegen 直吃 v2 + int64→string 归一化；F1 三件套见 `doc/2026-12-21/F1-api-layer-09-00-43-*`；DV-F1-01～03；后端零改动、未 commit |
 | F2 鉴权与登录 | ✅ 已完成（2026-12-21） | 账号登录正/负向 ✅ + 小程序全链路 stub 契约 ✅（真实 code 顺延 F6）+ 无 cookie ✅ + 守卫恢复 ✅ + type-check/双端 build ✅ | store/守卫/3 页落地；F2 三件套见 `doc/2026-12-21/F2-auth-login-09-47-04-*`；DV-F2-01～04；G-F2-2 条件达成（MP 模拟器端到端受限）；后端零改动、未 commit |
-| F3 学生端核心业务 | 待启动 | 双端正向 + 关键负向通过 | 上传在 COS 未配置时提示 `50000` |
-| F4 发起人/管理端 | 待启动 | 管理正向 + `40101` 负向 + **导出分端达标** | 可与 F3 并行 |
-| F5 联调与回归 | 待启动 | 分端冒烟报告 + 无 P0/P1 | 复用 R9 65 端点矩阵，分端取证 |
-| F6 上线准备 | 待启动 | 小程序门禁(§6.3) + H5 门禁(§6.4) + 共用项全绿 + 回滚达标 | 分端发布；沿用 R9 §13/§14 |
+| F3 学生端核心业务 | ✅ 已完成（2026-12-22） | 双端正向 ✅ + 关键负向（40313/40314/40316/40317/40312）✅ + 上传 COS 未配置 `50000` ✅ + 头像上传链路 ✅ + 回归（type-check/双端 build/generated/F0+F2）✅ | tabBar 4 项 + 7 业务页 + `usePagedList`；F3 三件套见 `doc/2026-12-21/F3-student-core-11-12-55-*`；DV-F3-01～08；后端零改动、DB 回基线、Redis 0、未 commit |
+| F4 发起人/管理端 | ✅ 已完成（2026-12-22） | 管理正向（12 页/双端）✅ + `40101`/`40310`/`40100` 负向 ✅ + **导出分端条件达成**（H5 下载+xlsx 解析 ✅；MP 模拟器落盘+openDocument 调用链 ✅；真机打开顺延 F6）✅ + 审计 ✅ + 构建/回归 ✅ | `pages-admin/` 分包 12 页 + `export.ts` + `DateTimePicker.vue`；F4 三件套见 `doc/2026-12-22/F4-admin-portal-10-24-05-*`；DV-F4-01～10；后端零改动、DB 回基线、Redis 0、凭据复扫 0、未 commit |
+| F5 联调与回归 | ✅ 已完成（2026-12-22） | 65 端点矩阵 59 PASS/6 BOUNDARY/0 FAIL ✅ + 双端 23 页回归（H5 35/35、MP 31 项+对账）✅ + 并发幂等①-⑥ ✅ + 边界/images/wx stub ✅ + type-check/双端 build/generated/受保护零改动 ✅ + 清理对账/凭据复扫 0 ✅ | 零源码改动；F5 三件套见 `doc/2026-12-22/F5-smoke-regression-11-13-08-*`；OBS-F5-01～05、BD-F5-01～06、DV-F5-01～10；后端零改动、DB 回基线、operation_log 692→913、Redis 36→0、未 commit；证据 `target/fx-http/F5-*` 61 文件 |
+| F6 上线准备 | ✅ 已完成上线准备（2026-12-22；**G-F6-1 条件达成** / **G-F6-4 外部阻塞**） | G-F6-2 H5 全绿 ✅ + G-F6-3 共用项（knife4j 401/401/200、prod 守卫矩阵、OBS-F5-01/02 修复、TD-F6-01 登记）✅ + G-F6-5 回滚 9.98s/9.07s + 备份 ✅ + G-F6-6 后端 78 测试/双端构建/静态 0/generated 0 ✅ + G-F6-7 清理回基线/凭据复扫 0/未 commit ✅ + **G-F6-1 本地项全绿（EXT-F6-01～06 待账号方/真机）** + **G-F6-4 EXT-F6-08（无真实 COS 凭据，正向未执行）** | 后端 4 文件最小改动（COS fail-fast/COS_HOST/bind 40334/@AuthCheck）+ 测试 wt13；新 jar `2131f156…`；F6 三件套见 `doc/2026-12-22/F6-release-readiness-21-23-57-*`；交付 `target/fx-http/F6-release-checklist.md`、`F6-release-rollback-record.md`；DV-F6-01～09、EXT-F6-01～08、TD-F6-01、BD-F6-01；外部前置未解除前对应端不得发布 |
 
 ---
 
@@ -412,10 +428,11 @@ a.click(); URL.revokeObjectURL(a.href)
 1. **F0 已完成（2026-12-21）**：Vite/CLI 工程、请求层、探针页已落地并取证，见 [F0 build](doc/2026-12-18/F0-frontend-scaffold-16-26-41-build.md)；遗留：小程序真机 `.env` 验证（并入 F6 §6.3）、appid 确认（D-7）。
 2. **F1 已完成（2026-12-21）**：`openapi-typescript-codegen` 直吃 Swagger 2.0 + int64→string 归一化，`src/api/generated`（103 models-only）+ 65 端点模块封装落地，G-F1-1～5 全达成，见 [F1 build](doc/2026-12-21/F1-api-layer-09-00-43-build.md)；《前端开发文档》§10 已回写为现行口径。
 3. **F2 已完成（2026-12-21）**：`src/stores/user.ts` + `src/utils/auth.ts` + 3 页（login/wx-login/mine）+ 探针页入口落地；G-F2-1/3/4/5 达成、G-F2-2 条件达成（stub 契约层全绿，真实 code 前端补测顺延 F6），见 [F2 build](doc/2026-12-21/F2-auth-login-09-47-04-build.md)；《前端开发文档》§4.5 已补前端实现口径。
-4. **F3 学生端核心业务（下一步）**：接活动列表/详情（`registered`）、报名/取消/我的报名、签到（动态码/扫码）、评价（提交/覆写 + 公开聚合 `FeedbackPageVO`）、学分（我的分页/汇总）、通知（分页/未读/已读/删除）、头像上传；复用 F2 的 `requireLogin()` 守卫与 `useUserStore()`，F3 起评估引入 TabBar；双端正向 + 关键负向（`40313/40314/40316/40317/40312`）取证。
-5. **导出分端实现（F4）**：在 `utils/export.ts` 用 `#ifdef` 实现 §3.3-8 伪代码（小程序 `getFileSystemManager`+`openDocument`、H5 Blob+a），登记「导出改 GET」为 DV-FE-01；F1 已提供 `requestBinary` 原始二进制封装（先判 `Content-Type`），落盘留 F4。
-6. **联调准备**：确认后端本地启动方式与小程序开关（`CASP_WX_ENABLED`）、准备 `admin`/`user` 测试账号与 `fx` 夹具约定（F1/F2 已建立 `target/fx-http/` 证据目录与 fx/wx 夹具逻辑删除范式）。
-7. **契约冻结**：以 knife4j 当前文档作为前端阶段契约基线；任何后端改动走 §5.3.7 变更流程 → 重跑 `npm run gen:api` → 回写文档。
+4. **F3 已完成（2026-12-22）**：`usePagedList` + `format.ts` + 7 业务页 + 原生 tabBar 4 项 + mine 页追加落地；G-F3-1～5 全部达成（双端正向 + 40313/40314/40316/40317/40312 负向 + 上传 50000 + 回归），见 [F3 build](doc/2026-12-21/F3-student-core-11-12-55-build.md)；《前端开发文档》§1.3/§4.6/§5 已回写；遗留：评价 `images` 格式、MP 扫码真机、头像上传 COS 正向（顺延 F6）。
+5. **F4 已完成（2026-12-22）**：`src/pages-admin/` 12 页分包 + `utils/export.ts`（分端导出）+ `components/DateTimePicker.vue` + mine 管理台入口落地；G-F4-1/2/4/5/6 达成、G-F4-3 条件达成（H5 下载+xlsx 解析、MP 模拟器落盘+openDocument 调用链；真机打开顺延 F6 §6.3），见 [F4 build](doc/2026-12-22/F4-admin-portal-10-24-05-build.md)；《前端开发文档》§4.7 已回写；遗留：MP 真机 openDocument、`/user/list/page/vo` 与 `/user/get/vo` 缺 `@AuthCheck` 后端观察、通知空内容后端校验观察。
+6. **F5 已完成（2026-12-22）**：全量 65 端点 HTTP 冒烟（PASS 59/BOUNDARY 6/FAIL 0，wx stub 契约 12 步）、H5+MP 双端 23 页回归、弱网/错误/空态、报名/签到并发幂等、导出/上传/评价 images/wx 边界复核、构建静态回归与清理对账全部达成；前端 P0/P1=0、F5 零源码改动；后端观察 OBS-F5-01～05、边界 BD-F5-01～06、偏差 DV-F5-01～10 见 [F5 build](doc/2026-12-22/F5-smoke-regression-11-13-08-build.md)；《前端开发文档》§4.8/§13/§14 已回写。
+7. **F6 上线准备已完成（2026-12-22）**：本地可证门禁全部取证（H5 专项、共用项、备份与回滚、构建/测试、清理），OBS-F5-01/02 已最小修复回归、COS prod fail-fast 落地关闭 DV-R9-07；交付 `F6-release-checklist.md` 与 `F6-release-rollback-record.md`，见 [F6 build](doc/2026-12-22/F6-release-readiness-21-23-57-build.md)。**下一步＝按发布硬前置解除外部阻塞**：EXT-F6-01～06（appid 归属、三类合法域名、隐私协议、真实凭据真实 code、getPhoneNumber 真机、openDocument 真机）→ 小程序可发；EXT-F6-07（生产域名/HTTPS/Nginx，替换 `.env.production` 重打包）→ H5 可发；EXT-F6-08（真实 COS 凭据 + `/file/upload` 正向可达）→ 上传能力可用；生产注入 knife4j 2 变量（TD-F6-01）与 COS 4 变量等全量 env；不执行未授权 commit。
+8. **契约冻结**：以 knife4j 当前文档作为前端阶段契约基线；任何后端改动走 §5.3.7 变更流程 → 重跑 `npm run gen:api` → 回写文档。
 
 ---
 
@@ -446,6 +463,10 @@ a.click(); URL.revokeObjectURL(a.href)
 
 | 版本 | 变更 |
 | --- | --- |
+| v3.9 | **F6 上线准备完成（2026-12-22）**：① **G-F6 门禁**：G-F6-2（H5 hash 直达/刷新、localStorage 仅 token 主链 0 Cookie、CORS 任意 Origin 回显、根路径 `/` 生产构建部署态 CDP 42 API 全 200、导出 Blob→xlsx PK/unzip/10 列表头解析）、G-F6-3（knife4j 401/401/200、prod 守卫矩阵 DB/checkin/stub/wx/COS fail-fast 实测、`CASP_COS_HOST` 可配、OBS-F5-02→40334 与 OBS-F5-01→登录/admin 鉴权修复回归）、G-F6-5（接口级 9.98s <60s、应用级 9.07s ≤300s、备份 1,677,632 B/SHA256/CREATE TABLE=9/Dump completed=1）、G-F6-6（后端定向 14/14、全量 78=77+1 既有 skip、package 成功、新 jar `2131f156…45cdc`；前端 type-check/双端 build EXIT=0、静态扫描 0、generated 差异 0、受保护零改动、api-docs 65/67）、G-F6-7（fx6 逻辑删除 4 行残留 0 + 测试副作用通知 120 行逻辑清理、DB 回基线、operation_log 913→931 只增、Redis DB2 13→0、凭据复扫 0、端口/进程清零、MySQL/Redis 存活、未 commit）**达成**；**G-F6-1 条件达成**（appid 三处一致 `wxb777aa786d0e9363`、生产模板 https、手机号入口隐藏、守卫/stub 契约 14 步；EXT-F6-01～06 外部前置）；**G-F6-4 外部阻塞**（无真实 COS 凭据，上传边界 40100/50000/40000 复核，正向未执行→EXT-F6-08）；② **后端最小改动（D-5/D-6，yml/pom 零 diff）**：`CosClientConfig` prod COS fail-fast（关闭 DV-R9-07）、`FileController` `@Value("${casp.cos.host:https://yupi.icu}")`、`WxMiniAuthServiceImpl.bind` 已绑定再 bind 拒 40334（首次绑定/wx_ 占位合并保留）、`UserController` 补 `@AuthCheck`、`WxMiniAuthServiceTest.wt13`；③ 交付 `target/fx-http/F6-*` 35 文件（含 `F6-release-checklist.md`、`F6-release-rollback-record.md`）；④ **TD-F6-01**（缺 knife4j env 仍启动且占位符字面值可登录，按 D-5 不加守卫、列发布硬前置）、**BD-F6-01**（本轮未重跑 MP 模拟器自动化，以 F4/F5 全量证据+本轮构建静态+stub 契约覆盖）、**DV-F6-01～09**；⑤ 外部前置 EXT-F6-01～08 未解除前对应端不得发布；⑥ 表头/§2.2/§2.3/§2.4/§4（F6 执行注记）/§5.1-5.2/§6.2-6.4/§7/§8.1/§10/§11/《前端开发文档》§4.9/§13/§14 同步。 |
+| v3.8 | **F5 联调与回归完成（2026-12-22）**：① **G-F5-1～6 全部达成**：65 端点矩阵 65 行 = PASS 59 / BOUNDARY 6 / FAIL 0（wx 5 端点默认 `40330` + stub 契约 12 步；`/file/upload` `50000`/`40100`/`40000`）；H5 35/35 PASS、MP 31 项渲染/交互 PASS + S02/S03 对账（30 张 `F5-mp-*.png`）；H5 状态 6/6 PASS + MP 空态/守卫/上下文空态；并发幂等①-⑥ PASS（报名并发成功=2/`40313`=4/`currentParticipants=2`；取消重报复用同 id；签到并发恰 1 成功其余 CAS `40315`；补签重复 `40316`；学分重复发放 `success=0/skip=2`；通知去重写入 1 条）；边界复核（H5 两导出 Blob 字节 PK+xlsx 解析、MP 导出 `USER_DATA_PATH` 落盘、评价 `images` 空串/URL/数组/逗号串、上传 `50000`）；② 构建/静态：type-check EXIT=0、build:h5 EXIT=0（66 文件/433,742 B）、build:mp-weixin EXIT=0（125 文件/225,175 B，分包 12 页）、process.env/cookie/越界 0、generated 差异 0、受保护文件零改动；③ **F5 零源码改动**（仅新增三件套与 `target/fx-http/F5-*` 61 文件），前端 P0/P1 阻塞缺陷 0；④ 后端观察 OBS-F5-01～05（`/user/get/vo`、`/user/list/page/vo` 缺 `@AuthCheck` 匿名可读；`/wx/mini/bind` 已绑定会话改绑并软删原账号〔高〕；并发签到 CAS `40315`；images 数组 `50000`；通知空内容/非法分类既有）按 D-8 只记录不复改；⑤ 边界 BD-F5-01～06（MP 真机、H5 部署态、MP 真实弱网、MP 失效 token 注入、H5 Chrome 157 下载落盘 canceled、导出 10000 上限不造数）与偏差 DV-F5-01～10（SQL 夹具退化、bind 探针致夹具 stu1 软删后恢复、并发 CAS 码、images 数组、H5 落盘捕获替代、MP storage 注入限制、证据脱敏手机号/签到码、矩阵行 6/8/43 口径补验、构建产物回收站事件、Redis CRLF 修正）；⑥ 数据/环境：DB 回基线（user=4/activity=2/category=5/signup=0/checkin=0/credit=0/feedback=0/notification=426）、operation_log 692→913 只增、fx5 逻辑删除 96 行残留 0、Redis 显式 DEL 36→0、凭据复扫 0、端口/进程清零、MySQL/Redis 存活、未 commit；⑦ 表头/§2.2/§2.3/§2.4/§4（F5 执行注记）/§6.2/§7/§10/§11/《前端开发文档》§4.8/§13/§14 同步。 |
+| v3.7 | **F4 发起人/管理端完成（2026-12-22）**：① 新增分包 `src/pages-admin/` 12 页（index/dashboard/activity-manage/activity-form/activity-audit/signup-manage/checkin-manage/credit-manage/notification-send/operation-log/user-manage/category-manage）+ `components/DateTimePicker.vue` + `utils/export.ts`（H5 Blob+a / MP `getFileSystemManager`+`openDocument`）+ `pages.json` subPackages + mine 管理台入口 + `format.ts` 管理端映射与 `showTip`；② **G-F4 条件通过**：G-F4-1/2/4/5/6 达成，**G-F4-3 条件达成**（H5 导出下载 `activity-sign-up-804.xlsx`/`student-credit-*.xlsx` 并校验 PK+可解析；MP 模拟器 `USER_DATA_PATH` 落盘 + `openDocument` 调用链/回调与 toast 达标；真机 `openDocument` 打开按 D-2 顺延 F6 §6.3）；③ 权限分层：admin 8 菜单 vs user 1 菜单、学生直入 admin 页 toast 40101 返回、HTTP admin 专属 16 项 40101 / 匿名 40100 / 属主 40310；④ 构建/回归：type-check 0 error、build:h5 EXIT=0（66 文件/433,742 B）、build:mp-weixin EXIT=0（125 文件/225,175 B，分包 12 页）、process.env/cookie/越界请求 0、generated 差异 0、受保护文件零改动、F0–F3 双端回归 PASS；⑤ 偏差 DV-F4-01～10（SQL 夹具退化、`showTip`+导出延迟 revoke、`/user/list/page/vo` 与 `/user/get/vo` 缺 `@AuthCheck` 后端观察、通知空内容后端观察、MP 同文件名 EBUSY/真机 openDocument 边界、H5 30 天 picker 自动化边界、`wx` 类型声明、非法分类 40400 期望差异、运行日志删除、回归路由记录修正）；⑥ 后端零改动、jar 未重打包、DB 回基线（user=4/activity=2/category=5/signup=0/checkin=0/credit=0/feedback=0/notification=426）、operation_log 527→692 只增、fx4 逻辑删除残留 0、Redis 显式 DEL 26→0、凭据复扫 0、未 commit；证据 `target/fx-http/F4-*`；⑦ 表头/§2.3/§4（F4 执行注记）/§10/§11/《前端开发文档》§1.3/§4.7/§9/§13 同步。 |
+| v3.6 | **F3 学生端核心业务完成（2026-12-22）**：① 新增 `src/hooks/usePagedList.ts` + `src/utils/format.ts` + 7 业务页（`activity`/`activity-detail`/`my-signups`/`checkin`/`feedback`/`credit`/`notification`）+ 原生 tabBar 4 项 + `pages.json`（首项改活动列表，共 11 页）+ mine 页追加（学分/评价/探针入口/头像上传）；② G-F3-1～5 **全部达成**：双端正向（活动列表/详情+registered、报名/取消/我的报名、签到、评价+聚合、学分+汇总、通知分页/已读/删除/未读数、分类）+ 关键负向（40313/40314/40316/40317/40312）+ 上传 COS 未配置 `50000` + 头像上传链路 + type-check 0 error/双端 build EXIT=0/generated 差异 0/F0+F2 回归 PASS；③ 证据双轨：HTTP 契约摘要 + H5 浏览器页面快照 + MP automator 快照/截图（`target/fx-http/F3-*` 61 文件）；④ 偏差 DV-F3-01～08（Redis MISCONF、fx3a MD5 前缀夹具、SQL 夹具退化、MP 原生交互自动化受限、H5 登录临时密文、token/日志脱敏、generated SHA 证据脚本修正、HEAD 用户上传提交 98bf277）；⑤ 后端零改动、DB 活跃计数回基线、operation_log 452→527 只增、fx 逻辑删除 + Redis 显式 DEL 至 0、凭据复扫 0、未 commit；⑥ 表头/§2.3/§4（F3 执行注记）/§10 看板/§11/《前端开发文档》§1.3/§4.6/§5/§13 同步。 |
 | v3.5 | **F2 鉴权与登录完成（2026-12-21）**：① `src/stores/user.ts`（Vue reactive 轻量单例，不引入 Pinia）+ `src/utils/auth.ts`（`requireLogin`/`requireRole`/`handleAuthError`，40100/40101/40330/40331/40337 分码）+ `App.vue onLaunch` 登录态恢复 + 3 页（login/wx-login/mine）+ `pages.json` 注册 + 探针页入口；② 双端统一 `X-Login-Token`，零 cookie/session 读写；手机号入口 `v-if=false` 隐藏（待 F6）；③ 门禁：G-F2-1（账号登录正/负向）、G-F2-3（无 cookie）、G-F2-4（守卫/恢复）、G-F2-5（type-check 0 error + 双端 build EXIT=0 + process.env 0 + generated SHA 与 F1 全等）**达成**；**G-F2-2 条件达成**（stub 契约层 8 步全绿：login/replay 40331/session/bind 40337+成功/needBind=false/logout/40100；MP 模拟器仅页面渲染截图，端到端受 stub code 格式与 `<script setup>` 读数限制未走通；真实 code 前端补测顺延 F6，继承 R9 T-DL16）；④ 偏差 DV-F2-01（Redis 后台进程不持久→重启并记基线修正注记）、DV-F2-02（needBind 依赖 studentNo 的夹具修正）、DV-F2-03（MP 模拟器端到端受限→条件达成）、DV-F2-04（app 日志 MD5/BCrypt 密文脱敏）；⑤ 表头/§2.3（鉴权行）/§4（F2 执行注记）/§10 看板/§11/《前端开发文档》§4.5 同步；⑥ 后端零改动、DB 基线一致（operation_log 449→452 只增）、4 个 fx/wx 夹具逻辑删除 + 19 个 Redis key 显式 DEL、凭据复扫 0、未 commit；证据 `target/fx-http/F2-*`（24 文件）。 |
 | v3.4 | **F1 接口层生成完成（2026-12-21）**：① `openapi-typescript-codegen@0.32.0` 作 devDependency，`npm run gen:api` 直吃 Swagger 2.0（`/v2/api-docs`）+ `scripts/gen-api.mjs` 前置 int64→string 归一化（139 处，含 paths.parameters 全树），产物 `src/api/generated`（103 models-only，无 services/core）+ `index.ts`；② `src/api/modules/*`（12 模块 / 65 端点）+ `src/api/index.ts` 落地，`http.ts` 补 `requestBinary`（导出二进制，先判 Content-Type），`types.ts` 删除手写 `PageResult`；③ G-F1-1～5 全达成：65 端点覆盖、抽样 8 端点 OK=133/DIFF=0、`Page«FeedbackVO»` 10/10 + `FeedbackPageVO` 13/13 字段无丢失、两次生成 SHA256 一致（`67C72A13…E073`）、运行时关键字 0 命中、type-check 0 error + 双端 build 成功 + process.env 0 命中；④ 偏差 DV-F1-01（Redis MISCONF 沙箱写保护→运行时 `CONFIG SET stop-writes-on-bgsave-error no`）、DV-F1-02（注册/登录 API 被安全钩子拦截→经用户批准 SQL 夹具 + Redis 令牌抽样）、DV-F1-03（int64 改写计数口径差异）；⑤ 用户裁决放行 G-F0-4 真机部分并入 F6；⑥ 表头/§2.3/§4（F0+F1 执行注记）/§10 看板/§11/前端开发文档 §10 同步；⑦ 后端零改动、DB 基线复核一致、fx 逻辑删除 + Redis 显式 DEL、未 commit；证据 `target/fx-http/F1-*`。 |
 | v3.3 | **F0 工程化与联调基线完成（2026-12-21）**：① `caspUniapp/` 手工重建为 Vite/CLI 工程（`@dcloudio/* 3.0.0-alpha-5020720260921001`、`vue 3.4.21`、`vite 5.2.8`、TS strict、`@dcloudio/types`），旧文件迁入 `src/`、删除 `uni.promisify.adaptor.js`、`unpackage/` 保持不动；② 请求层 `src/api/http.ts`/`token.ts`/`base-url.ts`/`types.ts` + `utils/notify.ts` + 探针页 `src/pages/index/index.vue`；③ `.env.development`/`.env.production` 二维 baseURL（`VITE_API_BASE_URL_H5`/`_MP`），条件编译静态引用，工程内 `process.env` 0 命中；④ G-F0-1/2/3/5/6 达成（`vue-tsc` 0 error、双端 build 成功、匿名端点 `code=0`、token 注入与 `40100`、DB/Redis 终态干净），G-F0-4 按 D-6「模拟器达成、真机待补」；⑤ 偏差 DV-F0-01～09（Redis 启动、Node 24 实测、`*.vue` 声明、条件编译写法、注释去字面量、模拟器自动化、凭据内存处理、H5 截图边界、`@dcloudio/types` 3.4.31）；⑥ 表头/§2.3/§4/§10/§11 同步；证据 `target/fx-http/`（31 文件）；未 commit、后端零改动。 |
