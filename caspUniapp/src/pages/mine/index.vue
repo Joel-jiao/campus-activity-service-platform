@@ -12,6 +12,7 @@
       <button size="mini" @click="onChooseAvatar">上传头像</button>
       <button size="mini" @click="goCredit">我的学分</button>
       <button size="mini" @click="goFeedback">我的评价</button>
+      <button size="mini" @click="goAdmin">{{ adminLabel }}</button>
       <button size="mini" @click="goProbe">能力探针页</button>
       <button size="mini" @click="onLogout">登出</button>
     </view>
@@ -34,8 +35,14 @@ const AVATAR_EXTS = ['jpeg', 'jpg', 'png', 'webp', 'svg']
 
 const store = useUserStore()
 const profile = computed(() => store.state.profile)
+const adminLabel = computed(() => (store.state.role === 'admin' ? '管理工作台' : '发起人工作台'))
 
 requireLogin()
+
+/** F4 管理台入口（登录可见；admin 显示管理工作台，普通用户显示发起人工作台） */
+function goAdmin(): void {
+  uni.navigateTo({ url: '/pages-admin/index/index' })
+}
 
 async function onRefresh(): Promise<void> {
   try {
