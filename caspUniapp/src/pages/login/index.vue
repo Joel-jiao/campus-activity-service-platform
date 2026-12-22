@@ -50,7 +50,7 @@ async function onLogin(): Promise<void> {
     last.code = '0'
     last.message = 'ok'
     successToast('登录成功')
-    uni.reLaunch({ url: '/pages/index/index' })
+    uni.reLaunch({ url: '/pages/activity/index' })
   } catch (err) {
     if (err instanceof ApiError) {
       last.code = String(err.code)

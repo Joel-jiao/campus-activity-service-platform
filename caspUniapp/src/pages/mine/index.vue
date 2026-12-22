@@ -13,7 +13,6 @@
       <button size="mini" @click="goCredit">我的学分</button>
       <button size="mini" @click="goFeedback">我的评价</button>
       <button size="mini" @click="goAdmin">{{ adminLabel }}</button>
-      <button size="mini" @click="goProbe">能力探针页</button>
       <button size="mini" @click="onLogout">登出</button>
     </view>
   </view>
@@ -29,9 +28,9 @@ import { useUserStore } from '@/stores/user'
 import { requireLogin, handleAuthError } from '@/utils/auth'
 import { errorToast, successToast } from '@/utils/notify'
 
-/** 头像上传约束（与后端 FileUploadBizEnum/校验对齐）：biz=user_avatar，≤1MB，后缀白名单 */
+/** 头像上传约束（与后端 FileUploadBizEnum/校验对齐）：biz=user_avatar，≤1MB，后缀白名单（不含 svg） */
 const AVATAR_MAX_BYTES = 1024 * 1024
-const AVATAR_EXTS = ['jpeg', 'jpg', 'png', 'webp', 'svg']
+const AVATAR_EXTS = ['jpeg', 'jpg', 'png', 'webp']
 
 const store = useUserStore()
 const profile = computed(() => store.state.profile)
@@ -59,11 +58,6 @@ function goCredit(): void {
 
 function goFeedback(): void {
   uni.navigateTo({ url: '/pages/feedback/index' })
-}
-
-/** F0 探针页保留注册（不再是启动页），入口改挂本页（F0 能力不回退） */
-function goProbe(): void {
-  uni.navigateTo({ url: '/pages/index/index' })
 }
 
 function onChooseAvatar(): void {
