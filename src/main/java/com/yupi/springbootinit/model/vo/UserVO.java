@@ -9,6 +9,8 @@ import java.util.Date;
  * 用户视图（脱敏）
  * <p>
  * 不包含 userPassword，也不暴露 miniOpenId / unionId / mpOpenId。
+ * 非本人且非管理员视角下仅返回 id/userName/userAvatar/userProfile/userRole，
+ * 学号/学院/班级/手机/创建时间字段为 null。
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
  * 来源：<a href="https://yupi.icu">编程导航知识星球</a>

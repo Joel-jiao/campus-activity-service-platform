@@ -203,17 +203,23 @@ public class UserController {
 
     /**
      * 根据 id 获取包装类
+     * <p>
+     * 本人或管理员返回完整脱敏字段；其他登录用户仅返回最小公开字段（学号/学院/班级/手机为空）。
      *
      * @param id      用户 id
      * @param request 当前请求
-     * @return 脱敏后的用户信息
+     * @return 按调用者视角裁剪后的用户信息
      */
     @GetMapping("/get/vo")
     @AuthCheck
     public BaseResponse<UserVO> getUserVOById(long id, HttpServletRequest request) {
-        BaseResponse<User> response = getUserById(id, request);
-        User user = response.getData();
-        return ResultUtils.success(userService.getUserVO(user));
+        if (id <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        User loginUser = userService.getLoginUser(request);
+        User user = userService.getById(id);
+        ThrowUtils.throwIf(user == null, ErrorCode.NOT_FOUND_ERROR);
+        return ResultUtils.success(userService.getUserVO(user, loginUser));
     }
 
     /**

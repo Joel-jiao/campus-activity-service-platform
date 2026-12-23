@@ -29,7 +29,10 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.yupi.springbootinit.constant.UserConstant.USER_LOGIN_STATE;
@@ -54,6 +57,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
      * 存量 MD5 密文长度
      */
     private static final int LEGACY_PASSWORD_LENGTH = 32;
+
+    /**
+     * 用户分页可排序字段白名单（前端字段名与驼峰列名同名；未列入字段禁止排序）
+     */
+    private static final Set<String> SORT_FIELD_WHITELIST = new HashSet<>(Arrays.asList(
+            "id", "userName", "studentNo", "userRole", "createTime", "updateTime"));
 
     @Resource
     private PasswordEncoder passwordEncoder;
@@ -337,6 +346,24 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     @Override
+    public UserVO getUserVO(User user, User viewer) {
+        if (user == null) {
+            return null;
+        }
+        UserVO userVO = this.getUserVO(user);
+        boolean isSelf = viewer != null && viewer.getId() != null && viewer.getId().equals(user.getId());
+        if (!isSelf && !isAdmin(viewer)) {
+            // 非本人且非管理员：仅保留最小公开字段，避免学号/学院/班级/手机号泄露
+            userVO.setStudentNo(null);
+            userVO.setUserCollege(null);
+            userVO.setUserClass(null);
+            userVO.setUserPhone(null);
+            userVO.setCreateTime(null);
+        }
+        return userVO;
+    }
+
+    @Override
     public List<UserVO> getUserVO(List<User> userList) {
         if (CollUtil.isEmpty(userList)) {
             return new ArrayList<>();
@@ -369,8 +396,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         queryWrapper.like(StringUtils.isNotBlank(userClass), "userClass", userClass);
         queryWrapper.like(StringUtils.isNotBlank(userProfile), "userProfile", userProfile);
         queryWrapper.eq(StringUtils.isNotBlank(userRole), "userRole", userRole);
-        queryWrapper.orderBy(SqlUtils.validSortField(sortField), sortOrder.equals(CommonConstant.SORT_ORDER_ASC),
-                sortField);
+        // 排序：先过非法字符校验，再命中字段白名单；非法/非白名单回落 id ASC，保证分页稳定
+        if (SqlUtils.validSortField(sortField) && SORT_FIELD_WHITELIST.contains(sortField)) {
+            queryWrapper.orderBy(true, isAscOrder(sortOrder), sortField);
+        } else {
+            queryWrapper.orderByAsc("id");
+        }
         return queryWrapper;
     }
 
@@ -426,5 +457,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         }
         log.info("user ban state changed, userId = {}, banned = {}", userId, banned);
         return true;
+    }
+
+    /**
+     * 解析排序方向：兼容前端 ascend/descend 与 asc/desc；仅显式升序取值返回 true（其余按降序）
+     *
+     * @param sortOrder 排序方向
+     * @return 是否升序
+     */
+    private static boolean isAscOrder(String sortOrder) {
+        return CommonConstant.SORT_ORDER_ASC.equalsIgnoreCase(sortOrder)
+                || "asc".equalsIgnoreCase(sortOrder);
     }
 }

@@ -104,6 +104,17 @@ public interface UserService extends IService<User> {
     UserVO getUserVO(User user);
 
     /**
+     * 按调用者视角获取用户信息
+     * <p>
+     * 管理员或本人返回完整脱敏字段；其他登录用户仅返回最小公开字段（学号/学院/班级/手机/创建时间为空）。
+     *
+     * @param user   目标用户
+     * @param viewer 当前登录用户
+     * @return 按视角裁剪后的用户信息
+     */
+    UserVO getUserVO(User user, User viewer);
+
+    /**
      * 获取脱敏的用户信息
      *
      * @param userList 用户列表
