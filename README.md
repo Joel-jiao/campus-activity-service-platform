@@ -26,10 +26,13 @@ target/                  构建产物与阶段取证（本地目录，不入库�
 
 ```bash
 export JAVA_HOME="C:\Users\joel\.jdks\corretto-1.8.0_514"
+export CASP_DB_PASSWORD='<本机 MySQL 口令>'   # SEC-08：仓库不提供口令默认值；本地 dev/test 必须显式注入，建议使用强口令
 ./mvnw.cmd test
 ./mvnw.cmd package -DskipTests
 java -jar target/springboot-init-0.0.1-SNAPSHOT.jar
 ```
+
+> SEC-08 本地安全口径：`application.yml` 不再包含数据库口令默认值（`CASP_DB_PASSWORD` 空默认）；未注入时应用虽可启动（Hikari 懒连接），但数据库请求会因 `Access denied` 返回 `50000`。本地 dev/test 等非 prod 配置仅允许连接本机数据库（`localhost`/`127.0.0.1`/`::1`，由 `NonProdDataSourceGuard` 启动期校验），禁止误连生产库；SQL 明文日志默认关闭（`NoLoggingImpl`），调试时请本地临时覆盖，禁止提交 SQL 日志配置。环境变量值不要写入仓库、日志或证据文件。
 
 生产环境凭据均通过环境变量注入（数据库、Redis、COS、签到码密钥、Knife4j、微信小程序等），缺失时启动 fail-fast，详见 `target/fx-http/F6-release-checklist.md` 与 `plan.md`。
 
