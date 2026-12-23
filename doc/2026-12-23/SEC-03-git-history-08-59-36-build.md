@@ -171,5 +171,23 @@
 | 三件套 | `doc/2026-12-23/SEC-03-git-history-08-59-36-{plan,task,build}.md` |
 | 基线 | `target/sec3-http/T-SEC3-00-baseline.txt`、`T-SEC3-00-worktree.txt` |
 | 本地历史重写 | `target/sec3-http/T-SEC3-01-filter-branch.txt`、`T-SEC3-01-gc.txt`、`T-SEC3-01-local-history.txt` |
-| 远端同步 | `target/sec3-http/T-SEC3-02-push.txt`、`T-SEC3-02-remote.txt`、`target/sec3-old-commit-before.json`、`target/sec3-http/old-commit-after.json`、`new-commit-after.json` |
+| 远端同步 | `target/sec3-http/T-SEC3-02-push.txt`、`T-SEC3-02-remote.txt`、`target/sec3-old-commit-before.json`、`target/sec3-http/old-commit-after.json`、`new-commit-after.json`、`T-SEC3-05-delete-attempt.txt`、`T-SEC3-05-archive.txt`、`T-SEC3-05-create.txt`、`T-SEC3-05-push-new.txt`、`T-SEC3-05-default-branch.txt` |
 | 防复发/工作区 | `target/sec3-http/T-SEC3-03-prevention.txt`、`T-SEC3-04-worktree.txt` |
+
+---
+
+## 12. 后续处置：重建公开仓库（2026-12-23，用户选择“删除并重建公开仓库”）
+
+- **用户决策**：通过 AskUserQuestion 明确选择“删除并重建公开仓库”。
+- **删除尝试**：`DELETE /repos/Joel-jiao/campus-activity-service-platform` → HTTP **403** `Must have admin rights to Repository.`；本机 git 凭据 OAuth scopes = `read:user, repo, user:email, workflow`（无 `delete_repo`），无法 API 删除仓库。
+- **等价重建（使用现有 `repo` scope 可执行，公开暴露目标一致）**：
+  1. `PATCH repo {"private": true}` → 200（旧仓库立即转为私有，阻断匿名访问）；
+  2. `PATCH repo {"name": "campus-activity-service-platform-archive-sec03"}` → 200，旧仓库转私有并更名归档（`Joel-jiao/campus-activity-service-platform-archive-sec03`, private=true）；
+  3. `POST /user/repos` 新建公开仓库 `Joel-jiao/campus-activity-service-platform`（**新 id 1507958842**，private=false，description「校园活动服务平台」，auto_init=false）；
+  4. `git push -u origin feature/p0-baseline` → 成功，新仓库收到干净历史（HEAD `940332c`，即 P0 交付文档提交）；`PATCH default_branch=feature/p0-baseline` → 200；
+  5. 删除前本地备份 bundle：`target/sec3-recreate-backup.bundle`（2.3M，`--all`，已重写历史无 `dump.rdb`）。
+- **验证（`target/sec3-http/T-SEC3-05-*`）**：
+  - 新仓库 meta：id 1507958842 / private=false / forks=0 / default_branch=feature/p0-baseline / HEAD=940332c，`git ls-remote origin` 同步；
+  - 旧 commit API `/commits/98bf277…` → **422**（新仓库无此对象）；旧 `raw.../98bf277…/dump.rdb?cb=…` → **404**；归档私有仓库 raw 未认证 → **404**；新 HEAD `raw.../940332c…/dump.rdb` → **404**；
+  - 旧 raw URL 不带防缓存参数时重建后短时间内仍命中 Fastly 缓存返回 200（带 `?cb=` 已 404，缓存过期后应为 404）。
+- **残余**：归档私有仓库 `campus-activity-service-platform-archive-sec03` 仍含旧对象但已 private、匿名不可访问；因凭据无 `delete_repo` scope 无法 API 删除，建议账号方在 GitHub 网页 `Settings → Danger Zone` 删除该归档仓库（或补 `delete_repo` 后 API 删除）。旧 dump token 当前 Redis DB1/DB2=0 已失效。
