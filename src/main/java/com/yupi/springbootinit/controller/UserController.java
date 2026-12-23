@@ -3,6 +3,7 @@ package com.yupi.springbootinit.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yupi.springbootinit.annotation.AuthCheck;
 import com.yupi.springbootinit.annotation.OperationLog;
+import com.yupi.springbootinit.cache.UserVoRateLimitManager;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.DeleteRequest;
 import com.yupi.springbootinit.common.ErrorCode;
@@ -15,6 +16,7 @@ import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.LoginUserVO;
 import com.yupi.springbootinit.model.vo.UserVO;
 import com.yupi.springbootinit.service.UserService;
+import com.yupi.springbootinit.utils.NetUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
@@ -41,6 +43,9 @@ public class UserController {
 
     @Resource
     private PasswordEncoder passwordEncoder;
+
+    @Resource
+    private UserVoRateLimitManager userVoRateLimitManager;
 
     // region 登录相关
 
@@ -217,6 +222,8 @@ public class UserController {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         User loginUser = userService.getLoginUser(request);
+        // SEC-09：/user/get/vo 按账号 + IP 双维度频控，超限不查库
+        userVoRateLimitManager.checkAndAcquire(loginUser.getId(), NetUtils.getIpAddress(request));
         User user = userService.getById(id);
         ThrowUtils.throwIf(user == null, ErrorCode.NOT_FOUND_ERROR);
         return ResultUtils.success(userService.getUserVO(user, loginUser));

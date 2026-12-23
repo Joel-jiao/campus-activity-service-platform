@@ -120,3 +120,12 @@ casp:
     fail-window-ttl: 600
     # 达到阈值后的锁定时间（秒）
     lock-ttl: 600
+  # 用户详情接口频控（SEC-09：/user/get/vo 按账号 + IP 双维度固定窗口计数）
+  rate-limit:
+    user-vo:
+      # 计数窗口（秒）
+      window-seconds: 60
+      # 同一账号窗口内最大请求次数
+      account-max: 60
+      # 同一 IP 跨账号窗口内最大请求次数
+      ip-max: 120
