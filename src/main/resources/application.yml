@@ -24,7 +24,8 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: ${CASP_DB_URL:jdbc:mysql://localhost:3306/casp_db}
     username: ${CASP_DB_USERNAME:root}
-    password: ${CASP_DB_PASSWORD:password}
+    # SEC-08：禁止在仓库写口令默认值；本地 dev/test 需通过环境变量 CASP_DB_PASSWORD 注入
+    password: ${CASP_DB_PASSWORD:}
   # Redis 配置（token 通道与 session_key 缓存；database 2 与业务缓存分库，避免误删）
   redis:
     database: 2
@@ -60,7 +61,8 @@ server:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: false
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # SEC-08：默认关闭 SQL 明文日志（避免打印 SQL 与参数）；调试需本地临时覆盖，禁止提交
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
   global-config:
     db-config:
       # 逻辑删除以 deleteTime(datetime) 为准：NULL=未删除，删除时写入数据库当前时间
@@ -108,3 +110,13 @@ casp:
     bind-lock-ttl: 600
     # 桩模式（仅自动化测试/HTTP 取证使用；生产必须 false，R9 检查项 TD-21）
     stub-enabled: false
+  # 登录失败限流/锁定（SEC-05）
+  login:
+    # 同一账号在窗口内失败次数阈值
+    account-max-fail: 5
+    # 同一 IP 跨账号在窗口内失败次数阈值（补充维度）
+    ip-max-fail: 20
+    # 失败计数窗口（秒）
+    fail-window-ttl: 600
+    # 达到阈值后的锁定时间（秒）
+    lock-ttl: 600

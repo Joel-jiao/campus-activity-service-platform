@@ -5,6 +5,7 @@ import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yupi.springbootinit.aop.LoginTokenInterceptor;
+import com.yupi.springbootinit.cache.LoginAttemptManager;
 import com.yupi.springbootinit.cache.LoginTokenManager;
 import com.yupi.springbootinit.cache.WxSessionCache;
 import com.yupi.springbootinit.common.ErrorCode;
@@ -14,11 +15,13 @@ import com.yupi.springbootinit.exception.ThrowUtils;
 import com.yupi.springbootinit.mapper.UserMapper;
 import com.yupi.springbootinit.model.context.UserContext;
 import com.yupi.springbootinit.model.dto.user.UserQueryRequest;
+import com.yupi.springbootinit.model.dto.user.UserUpdateMyRequest;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.enums.UserRoleEnum;
 import com.yupi.springbootinit.model.vo.LoginUserVO;
 import com.yupi.springbootinit.model.vo.UserVO;
 import com.yupi.springbootinit.service.UserService;
+import com.yupi.springbootinit.utils.NetUtils;
 import com.yupi.springbootinit.utils.SqlUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -33,6 +36,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static com.yupi.springbootinit.constant.UserConstant.USER_LOGIN_STATE;
@@ -64,6 +68,22 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     private static final Set<String> SORT_FIELD_WHITELIST = new HashSet<>(Arrays.asList(
             "id", "userName", "studentNo", "userRole", "createTime", "updateTime"));
 
+    /**
+     * 个人资料字段上限（与 user 表列宽一致，SEC-06）
+     */
+    private static final int MAX_USER_NAME_LENGTH = 64;
+    private static final int MAX_USER_AVATAR_LENGTH = 512;
+    private static final int MAX_USER_PROFILE_LENGTH = 512;
+    private static final int MAX_STUDENT_NO_LENGTH = 32;
+    private static final int MAX_USER_COLLEGE_LENGTH = 64;
+    private static final int MAX_USER_CLASS_LENGTH = 64;
+    private static final int MAX_USER_PHONE_LENGTH = 20;
+
+    /**
+     * 手机号格式（中国大陆 11 位：1[3-9] 开头，SEC-06）
+     */
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^1[3-9]\\d{9}$");
+
     @Resource
     private PasswordEncoder passwordEncoder;
 
@@ -72,6 +92,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Resource
     private WxSessionCache wxSessionCache;
+
+    @Resource
+    private LoginAttemptManager loginAttemptManager;
 
     @Override
     public long userRegister(String userAccount, String userPassword, String checkPassword) {
@@ -120,12 +143,19 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (userAccount.length() < 4) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号错误");
         }
+        // SEC-05：登录失败限流（账号 + IP 双维度），锁定期间即使口令正确也拒绝
+        String clientIp = NetUtils.getIpAddress(request);
+        if (loginAttemptManager.isAccountLocked(userAccount) || loginAttemptManager.isIpLocked(clientIp)) {
+            log.warn("user login rejected by failure lock");
+            throw new BusinessException(ErrorCode.FORBIDDEN_ERROR, "登录失败次数过多，请稍后再试");
+        }
         // 登录只校验非空：存量账号存在短口令，长度策略仅在注册时约束
         // 2. 按账号查询后校验口令（BCrypt，兼容存量 MD5 并自动升级）
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("userAccount", userAccount);
         User user = this.baseMapper.selectOne(queryWrapper);
         if (user == null || !matchesLoginPassword(user, userPassword)) {
+            loginAttemptManager.recordFailure(userAccount, clientIp);
             log.info("user login failed, userAccount cannot match userPassword");
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户不存在或密码错误");
         }
@@ -133,6 +163,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (UserRoleEnum.BAN.getValue().equals(user.getUserRole())) {
             throw new BusinessException(ErrorCode.FORBIDDEN_ERROR, "该用户已被封，禁止登录");
         }
+        // 登录成功：清除该账号失败计数（IP 计数保留，避免跨账号猜测借成功登录重置）
+        loginAttemptManager.clearAccountFailures(userAccount);
         // 3. 记录用户的登录态：session 通道保持不变（老前端只带 cookie 仍可用）
         request.getSession().setAttribute(USER_LOGIN_STATE, user);
         // 4. 签发 token，供小程序/H5 走 header 通道（同一请求中 token 优先于 session）
@@ -457,6 +489,121 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         }
         log.info("user ban state changed, userId = {}, banned = {}", userId, banned);
         return true;
+    }
+
+    @Override
+    public boolean updateMyUser(Long userId, UserUpdateMyRequest request) {
+        ThrowUtils.throwIf(userId == null || userId <= 0, ErrorCode.PARAMS_ERROR, "用户 id 非法");
+        ThrowUtils.throwIf(request == null, ErrorCode.PARAMS_ERROR, "请求参数为空");
+        // SEC-06：字段格式/长度/控制字符校验并 trim；null 表示不更新
+        String userName = validateText("姓名", request.getUserName(), MAX_USER_NAME_LENGTH, true);
+        String userAvatar = validateText("头像地址", request.getUserAvatar(), MAX_USER_AVATAR_LENGTH, false);
+        String userProfile = validateText("简介", request.getUserProfile(), MAX_USER_PROFILE_LENGTH, false);
+        String studentNo = validateText("学号", request.getStudentNo(), MAX_STUDENT_NO_LENGTH, true);
+        String userCollege = validateText("学院", request.getUserCollege(), MAX_USER_COLLEGE_LENGTH, false);
+        String userClass = validateText("班级", request.getUserClass(), MAX_USER_CLASS_LENGTH, false);
+        String userPhone = validatePhone(request.getUserPhone());
+        User existUser = this.getById(userId);
+        ThrowUtils.throwIf(existUser == null, ErrorCode.NOT_FOUND_ERROR, "用户不存在");
+        if (userName == null && userAvatar == null && userProfile == null && studentNo == null
+                && userCollege == null && userClass == null && userPhone == null) {
+            // 无任何需更新字段：no-op 成功，不触发写库
+            return true;
+        }
+        User updateUser = new User();
+        updateUser.setId(userId);
+        if (userName != null) {
+            updateUser.setUserName(userName);
+        }
+        if (userAvatar != null) {
+            updateUser.setUserAvatar(userAvatar);
+        }
+        if (userProfile != null) {
+            updateUser.setUserProfile(userProfile);
+        }
+        if (studentNo != null) {
+            updateUser.setStudentNo(studentNo);
+        }
+        if (userCollege != null) {
+            updateUser.setUserCollege(userCollege);
+        }
+        if (userClass != null) {
+            updateUser.setUserClass(userClass);
+        }
+        if (userPhone != null) {
+            updateUser.setUserPhone(userPhone);
+        }
+        boolean result = this.updateById(updateUser);
+        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "更新个人信息失败");
+        return true;
+    }
+
+    /**
+     * 校验文本字段：拒绝控制字符，trim 后校验长度（必填字段不允许空串）
+     *
+     * @param label                字段中文名
+     * @param value                原始值（null=不更新）
+     * @param maxLength            最大长度
+     * @param requiredWhenPresent  字段存在时是否必须非空
+     * @return 规范化后的值；null 表示不更新
+     */
+    private String validateText(String label, String value, int maxLength, boolean requiredWhenPresent) {
+        if (value == null) {
+            return null;
+        }
+        if (containsControlChar(value)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, label + "包含非法字符");
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) {
+            if (requiredWhenPresent) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, label + "不能为空");
+            }
+            return "";
+        }
+        if (trimmed.length() > maxLength) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, label + "长度不能超过" + maxLength);
+        }
+        return trimmed;
+    }
+
+    /**
+     * 校验手机号：非 null 时必填且符合 11 位中国大陆手机号格式
+     *
+     * @param value 原始手机号（null=不更新）
+     * @return 规范化后的手机号；null 表示不更新
+     */
+    private String validatePhone(String value) {
+        if (value == null) {
+            return null;
+        }
+        if (containsControlChar(value)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "手机号格式不正确");
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "手机号不能为空");
+        }
+        if (trimmed.length() > MAX_USER_PHONE_LENGTH || !PHONE_PATTERN.matcher(trimmed).matches()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "手机号格式不正确");
+        }
+        return trimmed;
+    }
+
+    /**
+     * 是否包含 ISO 控制字符（含 \r \n \t 等，防止日志/存储注入）
+     *
+     * @param value 文本
+     * @return true=包含控制字符
+     */
+    private boolean containsControlChar(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c < 0x20 || c == 0x7F) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

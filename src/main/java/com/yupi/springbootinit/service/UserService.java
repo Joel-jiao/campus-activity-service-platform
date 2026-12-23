@@ -3,6 +3,7 @@ package com.yupi.springbootinit.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.yupi.springbootinit.model.dto.user.UserQueryRequest;
+import com.yupi.springbootinit.model.dto.user.UserUpdateMyRequest;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.LoginUserVO;
 import com.yupi.springbootinit.model.vo.UserVO;
@@ -147,5 +148,14 @@ public interface UserService extends IService<User> {
      * @return 是否成功
      */
     boolean updateUserBan(Long userId, boolean banned);
+
+    /**
+     * 更新当前登录用户个人信息（SEC-06：字段格式/长度校验，null 字段不更新）
+     *
+     * @param userId  当前登录用户 id
+     * @param request 更新个人信息请求
+     * @return 是否更新成功
+     */
+    boolean updateMyUser(Long userId, UserUpdateMyRequest request);
 
 }

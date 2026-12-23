@@ -318,10 +318,8 @@ public class UserController {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         User loginUser = userService.getLoginUser(request);
-        User user = new User();
-        BeanUtils.copyProperties(userUpdateMyRequest, user);
-        user.setId(loginUser.getId());
-        boolean result = userService.updateById(user);
+        // SEC-06：字段格式/长度校验与部分更新在服务层完成，仅更新当前登录用户
+        boolean result = userService.updateMyUser(loginUser.getId(), userUpdateMyRequest);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
         return ResultUtils.success(true);
     }
