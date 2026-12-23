@@ -33,6 +33,8 @@ java -jar target/springboot-init-0.0.1-SNAPSHOT.jar
 
 生产环境凭据均通过环境变量注入（数据库、Redis、COS、签到码密钥、Knife4j、微信小程序等），缺失时启动 fail-fast，详见 `target/fx-http/F6-release-checklist.md` 与 `plan.md`。
 
+> 本地 Redis 只在仓库目录之外启动（例如工作目录 `C:\Users\joel\redis\bin`），并关闭 RDB 快照（`save ""`）；禁止在仓库根目录启动 Redis，避免 `dump.rdb` 落入版本库（SEC-03）。
+
 前端（`caspUniapp/`）：
 
 ```bash
