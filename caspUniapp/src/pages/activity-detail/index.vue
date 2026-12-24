@@ -1,5 +1,5 @@
 <template>
-  <view class="detail">
+  <view class="casp-page detail">
     <view v-if="activity" class="card">
       <view class="row-head">
         <text class="title">{{ activity.activityTitle }}</text>
@@ -21,9 +21,9 @@
     <view v-else class="empty">{{ loading ? '加载中…' : '活动不存在' }}</view>
 
     <view v-if="activity" class="btns">
-      <button v-if="canSignUp" size="mini" @click="onSignUp">立即报名</button>
-      <button v-if="activity.registered && canCancel" size="mini" @click="onCancelSignUp">取消报名</button>
-      <button v-if="activity.registered" size="mini" @click="goCheckIn">去签到</button>
+      <button v-if="canSignUp" size="mini" class="btn-primary" @click="onSignUp">立即报名</button>
+      <button v-if="activity.registered && canCancel" size="mini" class="btn-danger" @click="onCancelSignUp">取消报名</button>
+      <button v-if="activity.registered" size="mini" class="btn-primary" @click="goCheckIn">去签到</button>
       <button v-if="!canSignUp && !activity.registered" size="mini" disabled>
         {{ signUpDisabledReason }}
       </button>
@@ -49,7 +49,7 @@
         <view class="fb-content">{{ item.content }}</view>
       </view>
       <view v-if="feedbackList.length === 0" class="empty-sm">暂无评价</view>
-      <button size="mini" @click="showFeedbackForm = true">写评价</button>
+      <button size="mini" class="btn-primary" @click="showFeedbackForm = true">写评价</button>
     </view>
 
     <view v-if="showFeedbackForm" class="mask" @click="showFeedbackForm = false">
@@ -68,7 +68,7 @@
         <!-- 评价图片入口：images 字段格式（逗号分隔/JSON）待后端确认后接入，本轮隐藏（D-4） -->
         <view class="btns">
           <button size="mini" @click="showFeedbackForm = false">取消</button>
-          <button size="mini" @click="onSubmitFeedback">提交</button>
+          <button size="mini" class="btn-primary" @click="onSubmitFeedback">提交</button>
         </view>
       </view>
     </view>
@@ -244,36 +244,3 @@ async function onSubmitFeedback(): Promise<void> {
 }
 </script>
 
-<style>
-.detail { padding: 24rpx; font-size: 28rpx; color: #333; }
-.card { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 20rpx; }
-.row-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 12rpx; }
-.title { flex: 1; font-weight: bold; font-size: 32rpx; }
-.section { font-weight: bold; }
-.muted { color: #999; font-size: 24rpx; }
-.row { display: flex; margin-bottom: 6rpx; }
-.k { width: 96rpx; color: #888; flex-shrink: 0; }
-.v { flex: 1; word-break: break-all; }
-.credit { color: #e6a23c; }
-.desc { margin-top: 12rpx; white-space: pre-wrap; }
-.btns { display: flex; flex-wrap: wrap; gap: 12rpx; margin-bottom: 20rpx; }
-.dist { margin-bottom: 16rpx; }
-.dist-row { display: flex; align-items: center; gap: 12rpx; margin-bottom: 6rpx; }
-.bar-wrap { flex: 1; height: 16rpx; background: #eee; border-radius: 8rpx; overflow: hidden; }
-.bar { height: 100%; background: #e6a23c; }
-.fb { border-top: 1rpx solid #eee; padding-top: 12rpx; margin-top: 12rpx; }
-.fb-user { font-weight: bold; }
-.fb-content { margin: 8rpx 0; white-space: pre-wrap; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-.empty-sm { text-align: center; color: #999; padding: 24rpx 0; }
-.badge { flex-shrink: 0; padding: 2rpx 12rpx; border-radius: 6rpx; font-size: 24rpx; }
-.badge-green { background: #e1f3d8; color: #67c23a; }
-.badge-orange { background: #faecd8; color: #e6a23c; }
-.badge-gray { background: #f0f0f0; color: #999; }
-.mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; }
-.form { width: 80%; background: #fff; border-radius: 12rpx; padding: 24rpx; }
-.score-row { display: flex; gap: 8rpx; margin: 16rpx 0; }
-.star { font-size: 40rpx; color: #ddd; }
-.star.active { color: #e6a23c; }
-.fb-input { width: 100%; height: 160rpx; border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx; box-sizing: border-box; margin-bottom: 16rpx; }
-</style>

@@ -1,5 +1,5 @@
 <template>
-  <view class="credit">
+  <view class="casp-page casp-grid credit">
     <view class="card summary">
       <view class="row-head">
         <text class="title">学分总览</text>
@@ -76,19 +76,3 @@ onReachBottom(() => {
 })
 </script>
 
-<style>
-.credit { padding: 24rpx; font-size: 28rpx; color: #333; }
-.card { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 20rpx; }
-.summary { background: #ecf5ff; }
-.row-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 12rpx; }
-.title { flex: 1; font-weight: bold; }
-.total { font-size: 36rpx; font-weight: bold; color: #409eff; }
-.row { display: flex; margin-bottom: 6rpx; }
-.k { width: 160rpx; color: #888; flex-shrink: 0; }
-.v { flex: 1; word-break: break-all; }
-.score { color: #409eff; font-weight: bold; }
-.badge { flex-shrink: 0; padding: 2rpx 12rpx; border-radius: 6rpx; font-size: 24rpx; }
-.badge-green { background: #e1f3d8; color: #67c23a; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-.foot { text-align: center; color: #999; padding: 16rpx 0; }
-</style>

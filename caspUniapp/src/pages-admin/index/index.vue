@@ -1,5 +1,5 @@
 <template>
-  <view class="portal">
+  <view class="casp-page portal">
     <view class="header">
       <view class="title">管理工作台</view>
       <view class="subtitle">
@@ -63,14 +63,3 @@ function backMine(): void {
 }
 </script>
 
-<style>
-.portal { padding: 32rpx; font-size: 28rpx; color: #333; }
-.header { margin-bottom: 24rpx; }
-.title { font-size: 40rpx; font-weight: bold; }
-.subtitle { color: #888; margin-top: 8rpx; }
-.menu { display: flex; flex-direction: column; gap: 16rpx; }
-.menu-item { padding: 24rpx; background: #f7f7f7; border-radius: 12rpx; display: flex; flex-direction: column; gap: 6rpx; }
-.menu-name { font-size: 32rpx; font-weight: bold; }
-.menu-desc { color: #999; font-size: 24rpx; }
-.btns { margin-top: 32rpx; }
-</style>

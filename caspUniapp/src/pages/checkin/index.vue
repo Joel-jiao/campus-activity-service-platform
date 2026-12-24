@@ -1,5 +1,5 @@
 <template>
-  <view class="checkin">
+  <view class="casp-page checkin">
     <view class="card">
       <view class="title">活动签到</view>
       <view class="row"><text class="k">活动 ID</text><text class="v">{{ activityId || '-' }}</text></view>
@@ -14,7 +14,7 @@
       <button size="mini" @click="onScan">扫码填入</button>
       <!-- #endif -->
     </view>
-    <button :disabled="submitting" @click="onSubmit">提交签到</button>
+    <button class="btn-primary" :disabled="submitting" @click="onSubmit">提交签到</button>
   </view>
 </template>
 
@@ -90,12 +90,3 @@ function onScan(): void {
 // #endif
 </script>
 
-<style>
-.checkin { padding: 24rpx; font-size: 28rpx; color: #333; }
-.card { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 24rpx; }
-.title { font-size: 34rpx; font-weight: bold; margin-bottom: 16rpx; }
-.row { display: flex; margin-bottom: 8rpx; }
-.k { width: 160rpx; color: #888; flex-shrink: 0; }
-.v { flex: 1; word-break: break-all; }
-.code-input { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 16rpx; margin: 20rpx 0; font-size: 40rpx; letter-spacing: 8rpx; text-align: center; }
-</style>

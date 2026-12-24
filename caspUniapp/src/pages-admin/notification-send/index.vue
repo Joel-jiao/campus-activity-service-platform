@@ -1,5 +1,5 @@
 <template>
-  <view class="notification-send">
+  <view class="casp-page notification-send">
     <view v-if="!ready" class="empty">加载中…</view>
 
     <view v-else class="form">
@@ -38,7 +38,7 @@
         <text class="label">业务 ID</text>
         <input v-model="bizId" class="input" placeholder="可选，关联业务 ID" />
       </view>
-      <button :disabled="submitting" @click="onSubmit">{{ submitting ? '发送中…' : '发送通知' }}</button>
+      <button class="btn-primary" :disabled="submitting" @click="onSubmit">{{ submitting ? '发送中…' : '发送通知' }}</button>
     </view>
   </view>
 </template>
@@ -170,14 +170,3 @@ async function doSend(userIds: string[], titleText: string, contentText: string)
 }
 </script>
 
-<style>
-.notification-send { padding: 24rpx; font-size: 28rpx; color: #333; }
-.form { display: flex; flex-direction: column; }
-.field { margin-bottom: 16rpx; }
-.label { display: block; color: #666; margin-bottom: 8rpx; font-size: 26rpx; }
-.input { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; background: #fff; color: #333; }
-.textarea { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; background: #fff; width: auto; height: 160rpx; }
-.hint { color: #666; font-size: 24rpx; margin-top: 8rpx; }
-.error-text { color: #f56c6c; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-</style>

@@ -68,10 +68,3 @@ function onClear(): void {
 }
 </script>
 
-<style>
-.dtp { display: flex; align-items: center; gap: 12rpx; margin-bottom: 16rpx; }
-.dtp-item { flex: 1; }
-.dtp-box { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; background: #fff; color: #333; }
-.dtp-box.disabled { background: #f0f0f0; color: #999; }
-.dtp-clear { color: #007aff; font-size: 26rpx; padding: 0 8rpx; }
-</style>

@@ -1,5 +1,5 @@
 <template>
-  <view class="activity-manage">
+  <view class="casp-page casp-grid activity-manage">
     <view class="filters">
       <input
         v-model="keyword"
@@ -14,7 +14,7 @@
     </view>
 
     <view class="toolbar">
-      <button size="mini" @click="goAdd">新增活动</button>
+      <button size="mini" class="btn-primary" @click="goAdd">新增活动</button>
       <button v-if="isAdmin" size="mini" @click="goAudit">活动审核</button>
       <text class="muted">共 {{ paged.total.value }} 条</text>
     </view>
@@ -334,30 +334,3 @@ onReachBottom(() => {
 })
 </script>
 
-<style>
-.activity-manage { padding: 24rpx; font-size: 28rpx; color: #333; }
-.filters { display: flex; gap: 12rpx; margin-bottom: 16rpx; }
-.kw { flex: 2; border: 1rpx solid #ddd; border-radius: 8rpx; padding: 8rpx 16rpx; height: 56rpx; }
-.picker { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; }
-.toolbar { display: flex; align-items: center; gap: 12rpx; margin-bottom: 16rpx; }
-.muted { color: #999; font-size: 24rpx; margin-left: auto; }
-.card { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 20rpx; }
-.row-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 12rpx; }
-.title { flex: 1; font-weight: bold; }
-.row { display: flex; margin-bottom: 6rpx; }
-.k { width: 120rpx; color: #888; flex-shrink: 0; }
-.v { flex: 1; word-break: break-all; }
-.credit { color: #e6a23c; }
-.stats { margin-top: 12rpx; padding: 16rpx; background: #fff; border-radius: 8rpx; border: 1rpx solid #eee; }
-.stats-title { font-weight: bold; margin-bottom: 8rpx; }
-.stats-grid { display: flex; flex-wrap: wrap; gap: 12rpx; }
-.stat { background: #f0f7ff; color: #007aff; padding: 4rpx 12rpx; border-radius: 6rpx; font-size: 24rpx; }
-.btns { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
-.badge { flex-shrink: 0; padding: 2rpx 12rpx; border-radius: 6rpx; font-size: 24rpx; }
-.badge-green { background: #e1f3d8; color: #67c23a; }
-.badge-orange { background: #faecd8; color: #e6a23c; }
-.badge-gray { background: #f0f0f0; color: #999; }
-.badge-red { background: #fde2e2; color: #f56c6c; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-.foot { text-align: center; color: #999; padding: 16rpx 0; }
-</style>

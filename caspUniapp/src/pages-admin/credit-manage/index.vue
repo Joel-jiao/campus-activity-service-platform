@@ -1,6 +1,6 @@
 <template>
-  <view class="credit-manage">
-    <view class="section">
+  <view class="casp-page credit-manage">
+    <view class="section grant-section">
       <view class="section-title">发放学分</view>
       <view v-if="activityTitle" class="muted">活动：{{ activityTitle }}</view>
       <view class="field">
@@ -21,7 +21,7 @@
         <text class="label">备注</text>
         <input v-model="grantRemark" class="input" maxlength="512" placeholder="可选，≤512" />
       </view>
-      <button size="mini" :disabled="granting" @click="onGrant">{{ granting ? '发放中…' : '确认发放' }}</button>
+      <button size="mini" class="btn-primary" :disabled="granting" @click="onGrant">{{ granting ? '发放中…' : '确认发放' }}</button>
 
       <view v-if="grantResult" class="result">
         <view class="result-title">发放结果</view>
@@ -31,7 +31,7 @@
       </view>
     </view>
 
-    <view v-if="isAdmin" class="section">
+    <view v-if="isAdmin" class="section records-section casp-grid">
       <view class="section-title">学分记录（管理员）</view>
       <view class="filters">
         <input v-model="filterUserId" class="kw" placeholder="用户 ID" />
@@ -44,10 +44,12 @@
         </picker>
       </view>
       <view class="time-label">获得时间范围</view>
-      <DateTimePicker v-model="acquireTimeStart" placeholder="开始时间" />
-      <DateTimePicker v-model="acquireTimeEnd" placeholder="结束时间" />
+      <view class="time-range">
+        <DateTimePicker v-model="acquireTimeStart" placeholder="开始时间" />
+        <DateTimePicker v-model="acquireTimeEnd" placeholder="结束时间" />
+      </view>
       <view class="toolbar">
-        <button size="mini" @click="onSearch">查询</button>
+        <button size="mini" class="btn-primary" @click="onSearch">查询</button>
         <button size="mini" :disabled="exporting" @click="onExport">{{ exporting ? '导出中…' : '导出记录' }}</button>
         <text class="muted total">共 {{ paged.total.value }} 条</text>
       </view>
@@ -286,29 +288,3 @@ onReachBottom(() => {
 })
 </script>
 
-<style>
-.credit-manage { padding: 24rpx; font-size: 28rpx; color: #333; }
-.section { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 20rpx; }
-.section-title { font-weight: bold; margin-bottom: 12rpx; }
-.muted { color: #999; font-size: 24rpx; }
-.field { margin-bottom: 12rpx; }
-.label { display: block; color: #666; margin-bottom: 6rpx; font-size: 26rpx; }
-.input { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; background: #fff; color: #333; }
-.filters { display: flex; gap: 12rpx; margin-bottom: 12rpx; align-items: center; }
-.kw { flex: 1; border: 1rpx solid #ddd; border-radius: 8rpx; padding: 8rpx 16rpx; height: 56rpx; background: #fff; }
-.picker { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; background: #fff; }
-.time-label { color: #666; font-size: 26rpx; margin: 8rpx 0; }
-.toolbar { display: flex; align-items: center; gap: 12rpx; margin-bottom: 16rpx; }
-.total { margin-left: auto; }
-.result { margin-top: 16rpx; padding: 16rpx; background: #fff; border-radius: 8rpx; border: 1rpx solid #eee; }
-.result-title { font-weight: bold; margin-bottom: 8rpx; }
-.row { display: flex; margin-bottom: 6rpx; }
-.k { width: 140rpx; color: #888; flex-shrink: 0; }
-.v { flex: 1; word-break: break-all; }
-.card { padding: 20rpx; background: #fff; border-radius: 8rpx; margin-bottom: 16rpx; }
-.row-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 12rpx; }
-.title { flex: 1; font-weight: bold; }
-.credit { color: #e6a23c; }
-.empty-sm { text-align: center; color: #999; padding: 32rpx 0; }
-.foot { text-align: center; color: #999; padding: 16rpx 0; }
-</style>

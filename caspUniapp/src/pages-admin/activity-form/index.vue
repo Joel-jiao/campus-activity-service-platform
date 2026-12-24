@@ -1,16 +1,16 @@
 <template>
-  <view class="activity-form">
+  <view class="casp-page activity-form">
     <view v-if="loading" class="empty">加载中…</view>
 
     <view v-else class="form">
       <view v-if="locked" class="notice">进行中/已结束/已取消状态关键信息不可修改（时间窗、人数上限、分类、学分）</view>
       <view v-if="editStatus === 4" class="notice notice-orange">当前活动已驳回，重新提交后将进入待审核</view>
 
-      <view class="field">
+      <view class="field field-full">
         <text class="label">活动标题 *</text>
         <input v-model="form.activityTitle" class="input" maxlength="256" placeholder="活动标题（必填，≤256）" />
       </view>
-      <view class="field">
+      <view class="field field-full">
         <text class="label">活动简介</text>
         <textarea v-model="form.activityDesc" class="textarea" maxlength="5000" placeholder="活动简介（≤5000）" />
       </view>
@@ -304,18 +304,3 @@ async function onSubmit(): Promise<void> {
 }
 </script>
 
-<style>
-.activity-form { padding: 24rpx; font-size: 28rpx; color: #333; }
-.form { display: flex; flex-direction: column; }
-.notice { padding: 16rpx; background: #fdf6ec; color: #e6a23c; border-radius: 8rpx; margin-bottom: 16rpx; font-size: 24rpx; }
-.notice-orange { background: #fdf6ec; color: #e6a23c; }
-.field { margin-bottom: 16rpx; }
-.label { display: block; color: #666; margin-bottom: 8rpx; font-size: 26rpx; }
-.input { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; background: #fff; color: #333; min-height: 44rpx; }
-.input.disabled { background: #f0f0f0; color: #999; }
-.textarea { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; background: #fff; width: auto; height: 180rpx; }
-.switch-row { display: flex; align-items: center; gap: 12rpx; }
-.switch-text { color: #666; }
-.submit { margin-top: 16rpx; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-</style>

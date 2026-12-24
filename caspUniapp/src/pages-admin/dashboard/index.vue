@@ -1,5 +1,5 @@
 <template>
-  <view class="dashboard">
+  <view class="casp-page dashboard">
     <view v-if="!ready" class="empty">加载中…</view>
 
     <view v-else>
@@ -153,24 +153,3 @@ onPullDownRefresh(async () => {
 })
 </script>
 
-<style>
-.dashboard { padding: 24rpx; font-size: 28rpx; color: #333; }
-.cards { display: flex; flex-wrap: wrap; gap: 16rpx; margin-bottom: 24rpx; }
-.stat-card { width: calc(50% - 8rpx); box-sizing: border-box; padding: 24rpx; background: #f7f7f7; border-radius: 12rpx; display: flex; flex-direction: column; gap: 8rpx; }
-.stat-value { font-size: 44rpx; font-weight: bold; color: #007aff; }
-.stat-label { color: #888; font-size: 24rpx; }
-.section { padding: 20rpx; background: #f7f7f7; border-radius: 12rpx; }
-.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
-.section-title { font-weight: bold; }
-.picker { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 8rpx 16rpx; background: #fff; font-size: 24rpx; }
-.trend-row { display: flex; align-items: flex-start; gap: 12rpx; margin-bottom: 12rpx; }
-.date { width: 160rpx; color: #888; font-size: 22rpx; flex-shrink: 0; padding-top: 4rpx; }
-.bars { flex: 1; display: flex; flex-direction: column; gap: 6rpx; }
-.bar-line { display: flex; align-items: center; gap: 8rpx; }
-.bar { height: 20rpx; border-radius: 4rpx; min-width: 4rpx; }
-.bar-activity { background: #007aff; }
-.bar-signup { background: #67c23a; }
-.bar-value { color: #666; font-size: 22rpx; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-.empty-sm { text-align: center; color: #999; padding: 32rpx 0; }
-</style>

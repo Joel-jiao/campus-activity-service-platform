@@ -1,5 +1,5 @@
 <template>
-  <view class="mine">
+  <view class="casp-page mine">
     <view class="title">个人中心</view>
     <view class="card">
       <view class="row"><text class="k">id</text><text class="v">{{ profile?.id ?? '-' }}</text></view>
@@ -12,7 +12,7 @@
       <button size="mini" @click="onChooseAvatar">上传头像</button>
       <button size="mini" @click="goCredit">我的学分</button>
       <button size="mini" @click="goFeedback">我的评价</button>
-      <button size="mini" @click="goAdmin">{{ adminLabel }}</button>
+      <button size="mini" class="btn-primary" @click="goAdmin">{{ adminLabel }}</button>
       <button size="mini" @click="onLogout">登出</button>
     </view>
   </view>
@@ -123,12 +123,3 @@ async function onLogout(): Promise<void> {
 }
 </script>
 
-<style>
-.mine { padding: 32rpx; font-size: 28rpx; color: #333; }
-.title { font-size: 40rpx; font-weight: bold; margin-bottom: 24rpx; }
-.card { padding: 16rpx; background: #f5f5f5; border-radius: 8rpx; margin-bottom: 24rpx; }
-.row { display: flex; margin-bottom: 8rpx; }
-.k { width: 200rpx; color: #888; }
-.v { flex: 1; word-break: break-all; }
-.btns { display: flex; flex-wrap: wrap; gap: 12rpx; }
-</style>

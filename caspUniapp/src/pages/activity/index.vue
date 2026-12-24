@@ -1,5 +1,5 @@
 <template>
-  <view class="activity-list">
+  <view class="casp-page casp-grid activity-list">
     <view class="filters">
       <input v-model="keyword" class="kw" placeholder="搜索活动标题" confirm-type="search" @confirm="onSearch" />
       <picker :range="categoryNames" @change="onCategoryChange">
@@ -133,23 +133,3 @@ onReachBottom(() => {
 })
 </script>
 
-<style>
-.activity-list { padding: 24rpx; font-size: 28rpx; color: #333; }
-.filters { display: flex; gap: 12rpx; margin-bottom: 20rpx; }
-.kw { flex: 2; border: 1rpx solid #ddd; border-radius: 8rpx; padding: 8rpx 16rpx; height: 56rpx; }
-.picker { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; }
-.card { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 20rpx; }
-.row-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 12rpx; }
-.title { flex: 1; font-weight: bold; }
-.row { display: flex; margin-bottom: 6rpx; }
-.k { width: 96rpx; color: #888; flex-shrink: 0; }
-.v { flex: 1; word-break: break-all; }
-.credit { color: #e6a23c; }
-.badge { flex-shrink: 0; padding: 2rpx 12rpx; border-radius: 6rpx; font-size: 24rpx; }
-.badge-green { background: #e1f3d8; color: #67c23a; }
-.badge-orange { background: #faecd8; color: #e6a23c; }
-.badge-gray { background: #f0f0f0; color: #999; }
-.badge-red { background: #fde2e2; color: #f56c6c; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-.foot { text-align: center; color: #999; padding: 16rpx 0; }
-</style>

@@ -1,8 +1,8 @@
 <template>
-  <view class="user-manage">
+  <view class="casp-page user-manage">
     <view v-if="!ready" class="empty">加载中…</view>
 
-    <view v-else>
+    <view v-else class="content casp-grid">
       <view class="filters">
         <input v-model="filterId" class="kw" placeholder="用户 ID" />
         <input v-model="filterUserName" class="kw" placeholder="用户名" />
@@ -14,7 +14,7 @@
         </picker>
       </view>
       <view class="toolbar">
-        <button size="mini" @click="onSearch">查询</button>
+        <button size="mini" class="btn-primary" @click="onSearch">查询</button>
         <button size="mini" @click="openAdd">新增用户</button>
         <text class="muted">共 {{ paged.total.value }} 条</text>
       </view>
@@ -411,31 +411,3 @@ onReachBottom(() => {
 })
 </script>
 
-<style>
-.user-manage { padding: 24rpx; font-size: 28rpx; color: #333; }
-.filters { display: flex; gap: 12rpx; margin-bottom: 12rpx; align-items: center; }
-.kw { flex: 1; border: 1rpx solid #ddd; border-radius: 8rpx; padding: 8rpx 16rpx; height: 56rpx; background: #fff; }
-.picker { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; background: #fff; }
-.toolbar { display: flex; align-items: center; gap: 12rpx; margin-bottom: 16rpx; }
-.muted { color: #999; font-size: 24rpx; margin-left: auto; }
-.card { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 16rpx; }
-.row-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 12rpx; }
-.title { flex: 1; font-weight: bold; }
-.row { display: flex; margin-bottom: 6rpx; }
-.k { width: 140rpx; color: #888; flex-shrink: 0; }
-.v { flex: 1; word-break: break-all; }
-.reserved { color: #e6a23c; font-size: 24rpx; margin: 8rpx 0; }
-.btns { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
-.badge { flex-shrink: 0; padding: 2rpx 12rpx; border-radius: 6rpx; font-size: 24rpx; }
-.badge-green { background: #e1f3d8; color: #67c23a; }
-.badge-orange { background: #faecd8; color: #e6a23c; }
-.badge-red { background: #fde2e2; color: #f56c6c; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-.empty-sm { text-align: center; color: #999; padding: 32rpx 0; }
-.foot { text-align: center; color: #999; padding: 16rpx 0; }
-.mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; }
-.modal { width: 640rpx; max-height: 80vh; overflow-y: auto; background: #fff; border-radius: 12rpx; padding: 24rpx; }
-.modal-title { font-weight: bold; margin-bottom: 12rpx; }
-.hint { color: #e6a23c; font-size: 24rpx; margin-bottom: 12rpx; }
-.input { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; margin-bottom: 12rpx; background: #fff; }
-</style>

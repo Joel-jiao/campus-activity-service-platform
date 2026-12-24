@@ -1,5 +1,5 @@
 <template>
-  <view class="my-signups">
+  <view class="casp-page casp-grid my-signups">
     <view v-if="!paged.loading.value && paged.list.value.length === 0" class="empty">暂无报名记录</view>
 
     <view v-for="item in paged.list.value" :key="item.id" class="card">
@@ -105,20 +105,3 @@ onReachBottom(() => {
 })
 </script>
 
-<style>
-.my-signups { padding: 24rpx; font-size: 28rpx; color: #333; }
-.card { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 20rpx; }
-.row-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 12rpx; }
-.title { flex: 1; font-weight: bold; }
-.row { display: flex; margin-bottom: 6rpx; }
-.k { width: 160rpx; color: #888; flex-shrink: 0; }
-.v { flex: 1; word-break: break-all; }
-.btns { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
-.badge { flex-shrink: 0; padding: 2rpx 12rpx; border-radius: 6rpx; font-size: 24rpx; }
-.badge-green { background: #e1f3d8; color: #67c23a; }
-.badge-orange { background: #faecd8; color: #e6a23c; }
-.badge-gray { background: #f0f0f0; color: #999; }
-.badge-red { background: #fde2e2; color: #f56c6c; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-.foot { text-align: center; color: #999; padding: 16rpx 0; }
-</style>

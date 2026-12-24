@@ -1,33 +1,33 @@
 <template>
-  <view class="checkin-manage">
+  <view class="casp-page checkin-manage">
     <view v-if="!ready" class="empty">请从活动管理进入</view>
 
-    <view v-else>
+    <view v-else class="content">
       <view class="context">
         <text class="context-title">{{ activityTitle || '活动签到管理' }}</text>
         <text class="muted">活动 ID：{{ activityId }}</text>
       </view>
 
-      <view class="section">
+      <view class="section code-section">
         <view class="section-title">动态签到码</view>
         <view class="code-row">
           <text v-if="codeInfo?.code" class="code-value">{{ codeInfo.code }}</text>
           <text v-else class="muted">尚未获取</text>
-          <button size="mini" :disabled="codeLoading" @click="loadCode">{{ codeLoading ? '获取中…' : codeInfo?.code ? '刷新' : '获取签到码' }}</button>
+          <button size="mini" class="btn-primary" :disabled="codeLoading" @click="loadCode">{{ codeLoading ? '获取中…' : codeInfo?.code ? '刷新' : '获取签到码' }}</button>
         </view>
         <view v-if="codeInfo?.expireTime" class="row"><text class="k">过期时间</text><text class="v">{{ codeInfo.expireTime }}</text></view>
       </view>
 
-      <view class="section">
+      <view class="section manual-section">
         <view class="section-title">手动补签（type=4）</view>
         <input v-model="manualUserId" class="input" type="number" placeholder="被补签用户 ID（必填）" />
         <input v-model="manualReason" class="input" maxlength="255" placeholder="补签原因（可选，≤255）" />
-        <button size="mini" :disabled="manualSubmitting" @click="onManualCheckIn">
+        <button size="mini" class="btn-primary" :disabled="manualSubmitting" @click="onManualCheckIn">
           {{ manualSubmitting ? '提交中…' : '确认补签' }}
         </button>
       </view>
 
-      <view class="section">
+      <view class="section records-section casp-grid">
         <view class="section-title">签到记录</view>
         <view class="filters">
           <input
@@ -81,7 +81,7 @@
         />
         <view class="btns">
           <button size="mini" @click="showInvalid = false">取消</button>
-          <button size="mini" :disabled="submitting" @click="doInvalid">确认作废</button>
+          <button size="mini" class="btn-danger" :disabled="submitting" @click="doInvalid">确认作废</button>
         </view>
       </view>
     </view>
@@ -281,34 +281,3 @@ onReachBottom(() => {
 })
 </script>
 
-<style>
-.checkin-manage { padding: 24rpx; font-size: 28rpx; color: #333; }
-.context { display: flex; align-items: center; gap: 12rpx; margin-bottom: 16rpx; }
-.context-title { font-weight: bold; }
-.muted { color: #999; font-size: 24rpx; }
-.section { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 20rpx; }
-.section-title { font-weight: bold; margin-bottom: 12rpx; }
-.code-row { display: flex; align-items: center; gap: 16rpx; margin-bottom: 12rpx; }
-.code-value { font-size: 44rpx; letter-spacing: 8rpx; font-weight: bold; color: #007aff; }
-.input { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; background: #fff; margin-bottom: 12rpx; }
-.filters { display: flex; gap: 12rpx; margin-bottom: 12rpx; align-items: center; }
-.kw { flex: 2; border: 1rpx solid #ddd; border-radius: 8rpx; padding: 8rpx 16rpx; height: 56rpx; background: #fff; }
-.picker { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx 16rpx; background: #fff; }
-.total { margin-left: auto; }
-.card { padding: 20rpx; background: #fff; border-radius: 8rpx; margin-bottom: 16rpx; }
-.row-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 12rpx; }
-.title { flex: 1; font-weight: bold; }
-.row { display: flex; margin-bottom: 6rpx; }
-.k { width: 140rpx; color: #888; flex-shrink: 0; }
-.v { flex: 1; word-break: break-all; }
-.btns { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
-.badge { flex-shrink: 0; padding: 2rpx 12rpx; border-radius: 6rpx; font-size: 24rpx; }
-.badge-green { background: #e1f3d8; color: #67c23a; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-.empty-sm { text-align: center; color: #999; padding: 32rpx 0; }
-.foot { text-align: center; color: #999; padding: 16rpx 0; }
-.mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; }
-.modal { width: 600rpx; background: #fff; border-radius: 12rpx; padding: 24rpx; }
-.modal-title { font-weight: bold; margin-bottom: 16rpx; }
-.textarea { border: 1rpx solid #ddd; border-radius: 8rpx; padding: 12rpx; width: auto; height: 140rpx; }
-</style>

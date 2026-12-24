@@ -1,5 +1,5 @@
 <template>
-  <view class="feedback">
+  <view class="casp-page casp-grid feedback">
     <view v-if="!paged.loading.value && paged.list.value.length === 0" class="empty">暂无我的评价</view>
 
     <view v-for="item in paged.list.value" :key="item.id" class="card">
@@ -85,15 +85,3 @@ onReachBottom(() => {
 })
 </script>
 
-<style>
-.feedback { padding: 24rpx; font-size: 28rpx; color: #333; }
-.card { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 20rpx; }
-.row-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 12rpx; }
-.title { flex: 1; font-weight: bold; }
-.score { color: #e6a23c; }
-.content { white-space: pre-wrap; margin-bottom: 8rpx; }
-.muted { color: #999; font-size: 24rpx; }
-.btns { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-.foot { text-align: center; color: #999; padding: 16rpx 0; }
-</style>

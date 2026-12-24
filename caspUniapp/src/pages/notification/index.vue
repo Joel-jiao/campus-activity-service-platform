@@ -1,5 +1,5 @@
 <template>
-  <view class="notification">
+  <view class="casp-page casp-grid notification">
     <view class="toolbar">
       <button size="mini" :disabled="paged.list.value.length === 0" @click="onReadAll">全部已读</button>
     </view>
@@ -131,20 +131,3 @@ onReachBottom(() => {
 })
 </script>
 
-<style>
-.notification { padding: 24rpx; font-size: 28rpx; color: #333; }
-.toolbar { display: flex; justify-content: flex-end; margin-bottom: 16rpx; }
-.card { padding: 20rpx; background: #f7f7f7; border-radius: 8rpx; margin-bottom: 20rpx; }
-.card.unread { background: #fdf6ec; }
-.row-head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 8rpx; }
-.title { flex: 1; font-weight: bold; }
-.dot { color: #f56c6c; margin-right: 8rpx; }
-.content { white-space: pre-wrap; margin-bottom: 8rpx; }
-.row-foot { display: flex; justify-content: space-between; align-items: center; }
-.muted { color: #999; font-size: 24rpx; }
-.del { color: #f56c6c; font-size: 24rpx; }
-.badge { flex-shrink: 0; padding: 2rpx 12rpx; border-radius: 6rpx; font-size: 24rpx; }
-.badge-blue { background: #d9ecff; color: #409eff; }
-.empty { text-align: center; color: #999; padding: 80rpx 0; }
-.foot { text-align: center; color: #999; padding: 16rpx 0; }
-</style>
