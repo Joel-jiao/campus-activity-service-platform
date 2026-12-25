@@ -24,6 +24,7 @@ import com.yupi.springbootinit.model.entity.StudentCreditRecord;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.enums.CreditTypeEnum;
 import com.yupi.springbootinit.model.vo.NotificationVO;
+import com.yupi.springbootinit.service.ActivityCategoryService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,9 +44,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
- * R6 站内通知服务集成测试（plan §5.2.7 / M7，G7 服务层证据，N1–N9）。
+ * R6 站内通知服务集成测试（plan §5.2.7 / M7，G7 服务层证据，N1–N10）。
  * <p>
- * 九个用例：
+ * 十个用例：
  * N1 send/sendBatch 落库、去重过滤、空类型回落 system、超长截断回归；
  * N2 sendAfterCommit/sendBatchAfterCommit 无事务即时发送 + 异常安全吞掉；
  * N3 我的分页强制本人、类型/已读过滤、createTime 排序、VO 中文文本与脏值回落、分页上限；
@@ -54,7 +55,8 @@ import java.util.stream.Collectors;
  * N6 readAll 仅影响本人未读、返回受影响数、再次调用 0、跨用户隔离；
  * N7 删除本人成功且逻辑删物理行保留、越权 40310、重复删 40400、非法 id 40000；
  * N8 管理员群发：去重 + 存活过滤返回 3、参数矩阵 40000 且失败零写入；
- * N9 manualCheckIn 与 grantCredit 业务触发 afterCommit 通知端到端、全 skip 不重复通知。
+ * N9 manualCheckIn 与 grantCredit 业务触发 afterCommit 通知端到端、全 skip 不重复通知；
+ * N10 BUS-03 管理员群发正文校验：null/空白/1025 → 40000 且零写入，1024 边界可发送。
  * <p>
  * <b>关键隔离（DV-R6，由 T0 实测基线触发）</b>：T0 快照显示保留账号 id=4 有 30 条、id=5 有 9 条
  * 历史未读；{@code readAllNotifications} 无 id 边界会更新该用户全部未读，若在 4/5 上执行将破坏
@@ -112,6 +114,9 @@ class NotificationServiceTest {
 
     @Resource
     private JdbcTemplate jdbcTemplate;
+
+    @Resource
+    private ActivityCategoryService activityCategoryService;
 
     private User admin;
 
@@ -556,6 +561,53 @@ class NotificationServiceTest {
                 .eq("title", badType.getTitle())));
     }
 
+    // ==================== N10：BUS-03 管理员群发正文校验 ====================
+
+    @Test
+    void n10_adminSend_contentValidation() {
+        User temp = freshUser("N10");
+
+        // 1) content=null → 40000 且零写入
+        String missingTitle = PREFIX + "N10-missing-" + SEQ.incrementAndGet();
+        NotificationSendRequest missing = baseSendReq(Collections.singletonList(temp.getId()));
+        missing.setTitle(missingTitle);
+        missing.setContent(null);
+        assertErrorCode(ErrorCode.PARAMS_ERROR, () -> notificationService.sendNotifications(missing, admin));
+        Assertions.assertEquals(0L, notificationMapper.selectCount(new QueryWrapper<Notification>()
+                .eq("title", missingTitle)), "正文缺失必须零写入");
+
+        // 2) content 全空白 → 40000 且零写入
+        String blankTitle = PREFIX + "N10-blank-" + SEQ.incrementAndGet();
+        NotificationSendRequest blank = baseSendReq(Collections.singletonList(temp.getId()));
+        blank.setTitle(blankTitle);
+        blank.setContent("   ");
+        assertErrorCode(ErrorCode.PARAMS_ERROR, () -> notificationService.sendNotifications(blank, admin));
+        Assertions.assertEquals(0L, notificationMapper.selectCount(new QueryWrapper<Notification>()
+                .eq("title", blankTitle)), "正文空白必须零写入");
+
+        // 3) content 1025 字符（超列长）→ 40000 且零写入
+        String tooLongTitle = PREFIX + "N10-toolong-" + SEQ.incrementAndGet();
+        NotificationSendRequest tooLong = baseSendReq(Collections.singletonList(temp.getId()));
+        tooLong.setTitle(tooLongTitle);
+        tooLong.setContent(String.join("", Collections.nCopies(1025, "a")));
+        assertErrorCode(ErrorCode.PARAMS_ERROR, () -> notificationService.sendNotifications(tooLong, admin));
+        Assertions.assertEquals(0L, notificationMapper.selectCount(new QueryWrapper<Notification>()
+                .eq("title", tooLongTitle)), "正文超长必须零写入");
+
+        // 4) content 1024 字符边界 → 允许发送，落库正文长度 1024
+        String okTitle = PREFIX + "N10-ok-" + SEQ.incrementAndGet();
+        NotificationSendRequest ok = baseSendReq(Collections.singletonList(temp.getId()));
+        ok.setTitle(okTitle);
+        ok.setContent(String.join("", Collections.nCopies(1024, "a")));
+        Integer written = notificationService.sendNotifications(ok, admin);
+        Assertions.assertEquals(Integer.valueOf(1), written, "1024 字符正文应允许发送 1 条");
+        List<Notification> rows = notificationMapper.selectList(
+                new QueryWrapper<Notification>().eq("title", okTitle));
+        Assertions.assertEquals(1, rows.size());
+        Assertions.assertEquals(1024, rows.get(0).getContent().length(), "落库正文应保持 1024 长度");
+        rows.forEach(r -> createdNotifIds.add(r.getId()));
+    }
+
     // ==================== N9：业务触发 afterCommit 端到端 ====================
 
     @Test
@@ -595,7 +647,7 @@ class NotificationServiceTest {
         // 首次发放学分成功 1 人 → 1 条学分通知
         CreditGrantRequest grantReq = new CreditGrantRequest();
         grantReq.setActivityId(activityId);
-        grantReq.setCreditType(CreditTypeEnum.SECOND_CLASS.getValue());
+        grantReq.setCreditType(CreditTypeEnum.A.getValue());
         grantReq.setOverrideCredit(null);
         grantReq.setRemark("R6-N9");
         studentCreditService.grantCredit(grantReq, admin);
@@ -664,11 +716,23 @@ class NotificationServiceTest {
         Date now = new Date();
         ActivityAddRequest request = new ActivityAddRequest();
         request.setActivityTitle("R6-UT-N9-" + System.currentTimeMillis() + "-" + SEQ.incrementAndGet());
-        request.setCategoryId(1L);
+        request.setActivityDesc("CORE 夹具活动介绍");
+        request.setCategoryId(activityCategoryService.listCategoryVO().get(0).getId());
         request.setLocation("R6N9测试地点");
         request.setMaxParticipants(100);
         request.setNeedAudit(0);
         request.setCredit(new java.math.BigDecimal("2.00"));
+        request.setActivityAttr(CreditTypeEnum.A.getValue());
+        request.setOrganizerPhone("13800000001");
+        request.setOrganizerStudentNo("CORE-N9-001");
+        request.setOrganizerUnit("测试学院");
+        request.setTargetGrade("2026级");
+        request.setTargetObject("全体学生");
+        request.setTargetGroup("在校学生");
+        request.setIsClubActivity(0);
+        request.setSchoolYear("2026-2027");
+        request.setSemester("第一学期");
+        request.setStudyHours(new java.math.BigDecimal("0.00"));
         request.setSignUpStartTime(new Date(now.getTime() - 24L * 3600_000L));
         request.setSignUpEndTime(new Date(now.getTime() + 24L * 3600_000L));
         request.setStartTime(new Date(now.getTime() + 48L * 3600_000L));

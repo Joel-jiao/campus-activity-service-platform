@@ -1,7 +1,7 @@
 <template>
   <view class="casp-page casp-grid notification">
     <view class="toolbar">
-      <button size="mini" :disabled="paged.list.value.length === 0" @click="onReadAll">全部已读</button>
+      <wd-button size="small" type="info" :disabled="paged.list.value.length === 0" @click="onReadAll">全部已读</wd-button>
     </view>
 
     <view v-if="paged.list.value.length === 0" class="empty">{{ paged.loading.value ? '加载中…' : '暂无通知' }}</view>
@@ -30,11 +30,14 @@
     <view v-if="paged.list.value.length > 0" class="foot">
       {{ paged.loading.value ? '加载中…' : paged.finished.value ? '没有更多了' : '上拉加载更多' }}
     </view>
+
+    <wd-message-box />
   </view>
 </template>
 
 <script setup lang="ts">
 import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
+import { useMessage } from 'wot-design-uni'
 import type { NotificationQueryRequest, NotificationVO } from '@/api/generated'
 import {
   deleteNotification,
@@ -47,9 +50,10 @@ import { usePagedList } from '@/hooks/usePagedList'
 import { requireLogin, handleAuthError } from '@/utils/auth'
 import { successToast } from '@/utils/notify'
 
-/** tabBar 中通知页的索引（0 活动 / 1 我的报名 / 2 通知 / 3 我的） */
-const NOTIFICATION_TAB_INDEX = 2
+/** tabBar 中通知页的索引（0 活动 / 1 通知 / 2 我的） */
+const NOTIFICATION_TAB_INDEX = 1
 
+const message = useMessage()
 const paged = usePagedList<NotificationQueryRequest, NotificationVO>(listNotificationVOByPage, {})
 
 requireLogin()
@@ -99,11 +103,10 @@ function onDelete(item: NotificationVO): void {
   if (!item.id) {
     return
   }
-  uni.showModal({
-    title: '删除通知',
-    content: `确定删除「${item.title ?? ''}」吗？`,
-    success: (res) => {
-      if (res.confirm) {
+  message
+    .confirm({ title: '删除通知', msg: `确定删除「${item.title ?? ''}」吗？`, zIndex: 1000 })
+    .then((res) => {
+      if (res.action === 'confirm') {
         deleteNotification({ id: item.id as string })
           .then(() => {
             paged.refresh().catch((err: unknown) => handleAuthError(err))
@@ -111,8 +114,8 @@ function onDelete(item: NotificationVO): void {
           })
           .catch((err: unknown) => handleAuthError(err))
       }
-    },
-  })
+    })
+    .catch(() => undefined)
 }
 
 onPullDownRefresh(async () => {

@@ -2,6 +2,7 @@ package com.yupi.springbootinit.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.yupi.springbootinit.model.entity.StudentCreditRecord;
+import com.yupi.springbootinit.model.vo.ComprehensiveScoreVO;
 import com.yupi.springbootinit.model.vo.CreditTypeSummaryVO;
 import org.apache.ibatis.annotations.Param;
 
@@ -35,4 +36,35 @@ public interface StudentCreditRecordMapper extends BaseMapper<StudentCreditRecor
      * @return 有效学分总量
      */
     BigDecimal selectTotalCredit();
+
+    /**
+     * CORE D-8：学生本人按 (schoolYear, semester) 分组的 ABCD 类综测分求和（学时排除）。
+     * <p>
+     * 只返回存在 ABCD 记录的分组（空不补行），结果按 schoolYear DESC, semester DESC 排序；
+     * 总分由 Service 按权重计算。
+     *
+     * @param userId     学生 id（强制本人）
+     * @param schoolYear 学年过滤（可空）
+     * @param semester   学期过滤（可空）
+     * @param offset     偏移量
+     * @param limit      每页条数
+     * @return 分组统计行（scoreA/B/C/D 已按两位小数聚合）
+     */
+    List<ComprehensiveScoreVO> selectComprehensiveGroups(@Param("userId") Long userId,
+                                                         @Param("schoolYear") String schoolYear,
+                                                         @Param("semester") String semester,
+                                                         @Param("offset") int offset,
+                                                         @Param("limit") int limit);
+
+    /**
+     * CORE D-8：综测成绩分组总数（与 {@link #selectComprehensiveGroups} 同口径）。
+     *
+     * @param userId     学生 id
+     * @param schoolYear 学年过滤（可空）
+     * @param semester   学期过滤（可空）
+     * @return 分组数
+     */
+    long countComprehensiveGroups(@Param("userId") Long userId,
+                                  @Param("schoolYear") String schoolYear,
+                                  @Param("semester") String semester);
 }

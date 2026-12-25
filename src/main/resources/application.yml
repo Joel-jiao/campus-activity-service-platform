@@ -129,3 +129,11 @@ casp:
       account-max: 60
       # 同一 IP 跨账号窗口内最大请求次数
       ip-max: 120
+  # 手机号落库加密（SEC-10：AES-256-GCM；生产必须通过环境变量注入 Base64(32字节) 密钥）
+  phone-crypto:
+    # 当前加密密钥（env CASP_PHONE_KEY）；prod 缺失/非法启动 fail-fast，非 prod 缺失回落本地开发默认密钥
+    key: ${CASP_PHONE_KEY:}
+    # 轮换期旧解密密钥（env CASP_PHONE_KEY_OLD，可选）；新写入始终使用 key
+    old-key: ${CASP_PHONE_KEY_OLD:}
+    # 存量迁移模式：none（默认）/ encrypt（明文回填加密）/ rotate（密钥轮换）/ decrypt（回滚解密）
+    migration-mode: none

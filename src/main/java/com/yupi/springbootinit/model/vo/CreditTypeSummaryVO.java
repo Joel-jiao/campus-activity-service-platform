@@ -17,7 +17,7 @@ import java.math.BigDecimal;
 public class CreditTypeSummaryVO implements Serializable {
 
     /**
-     * 学分类型值：second_class / comprehensive / volunteer
+     * 分值类型值：A / B / C / D / STUDY_HOURS
      */
     private String creditType;
 

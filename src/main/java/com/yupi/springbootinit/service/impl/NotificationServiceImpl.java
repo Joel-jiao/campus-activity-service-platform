@@ -224,6 +224,12 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
                 ErrorCode.PARAMS_ERROR, "单次群发接收人不能超过 " + ActivityConstant.NOTIFICATION_SEND_MAX_USERS + " 人");
         ThrowUtils.throwIf(StringUtils.isBlank(sendRequest.getTitle()),
                 ErrorCode.PARAMS_ERROR, "通知标题不能为空");
+        // BUS-03：管理员群发正文必填非空白且不超过列长（内部 send/sendBatch 仍保持截断语义）
+        String content = sendRequest.getContent();
+        ThrowUtils.throwIf(StringUtils.isBlank(content),
+                ErrorCode.PARAMS_ERROR, "通知内容不能为空");
+        ThrowUtils.throwIf(content.length() > CONTENT_MAX_LENGTH,
+                ErrorCode.PARAMS_ERROR, "通知内容不能超过 " + CONTENT_MAX_LENGTH + " 个字符");
         String notifyType = StringUtils.trimToNull(sendRequest.getNotifyType());
         if (notifyType != null) {
             ThrowUtils.throwIf(NotifyTypeEnum.getEnumByValue(notifyType) == null,
@@ -236,7 +242,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
         if (effectiveIds.isEmpty()) {
             return 0;
         }
-        int written = this.sendBatch(effectiveIds, sendRequest.getTitle(), sendRequest.getContent(),
+        int written = this.sendBatch(effectiveIds, sendRequest.getTitle(), content,
                 notifyType, sendRequest.getBizType(), sendRequest.getBizId());
         return written;
     }

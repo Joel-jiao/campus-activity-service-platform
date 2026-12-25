@@ -10,19 +10,22 @@
       <view class="content">{{ item.content }}</view>
       <view class="muted">{{ item.createTime ?? '' }}</view>
       <view class="btns">
-        <button size="mini" @click="goDetail(item.activityId)">去覆写</button>
-        <button size="mini" @click="onDelete(item)">删除</button>
+        <wd-button size="small" type="info" @click="goDetail(item.activityId)">去覆写</wd-button>
+        <wd-button size="small" type="error" @click="onDelete(item)">删除</wd-button>
       </view>
     </view>
 
     <view v-if="paged.list.value.length > 0" class="foot">
       {{ paged.loading.value ? '加载中…' : paged.finished.value ? '没有更多了' : '上拉加载更多' }}
     </view>
+
+    <wd-message-box />
   </view>
 </template>
 
 <script setup lang="ts">
 import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
+import { useMessage } from 'wot-design-uni'
 import type { FeedbackQueryRequest, FeedbackVO } from '@/api/generated'
 import { deleteFeedback, listMyFeedbackVOByPage } from '@/api/modules/feedback'
 import { usePagedList } from '@/hooks/usePagedList'
@@ -30,6 +33,7 @@ import { requireLogin, handleAuthError } from '@/utils/auth'
 import { successToast } from '@/utils/notify'
 import { withConcurrentRetry } from '@/utils/format'
 
+const message = useMessage()
 const paged = usePagedList<FeedbackQueryRequest, FeedbackVO>(listMyFeedbackVOByPage, {})
 
 requireLogin()
@@ -49,15 +53,14 @@ function onDelete(item: FeedbackVO): void {
   if (!item.id) {
     return
   }
-  uni.showModal({
-    title: '删除评价',
-    content: `确定删除对「${item.activityTitle ?? ''}」的评价吗？`,
-    success: (res) => {
-      if (res.confirm) {
+  message
+    .confirm({ title: '删除评价', msg: `确定删除对「${item.activityTitle ?? ''}」的评价吗？`, zIndex: 1000 })
+    .then((res) => {
+      if (res.action === 'confirm') {
         doDelete(item)
       }
-    },
-  })
+    })
+    .catch(() => undefined)
 }
 
 async function doDelete(item: FeedbackVO): Promise<void> {

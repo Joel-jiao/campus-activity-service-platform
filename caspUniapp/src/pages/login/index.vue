@@ -3,14 +3,14 @@
     <view class="title">账号登录</view>
     <view class="field">
       <text class="label">账号</text>
-      <input class="input" v-model="account" placeholder="学号 / 账号" />
+      <wd-input v-model="account" placeholder="学号 / 账号" clearable />
     </view>
     <view class="field">
       <text class="label">口令</text>
-      <input class="input" v-model="password" password placeholder="请输入口令" />
+      <wd-input v-model="password" placeholder="请输入口令" :show-password="true" />
     </view>
     <view class="btns">
-      <button class="primary" @click="onLogin">登录</button>
+      <wd-button type="primary" size="large" block @click="onLogin">登录</wd-button>
       <text class="hint">注册入口预留（F2 不调用写接口）</text>
     </view>
     <view class="result" v-if="last.code !== '-'">
@@ -62,13 +62,15 @@ async function onLogin(): Promise<void> {
 </script>
 
 <style>
-.login { padding: 32rpx; font-size: 28rpx; color: #333; }
+.login { padding: 32rpx; font-size: 28rpx; color: #1d1d1f; }
 .title { font-size: 40rpx; font-weight: bold; margin-bottom: 32rpx; }
 .field { display: flex; align-items: center; margin-bottom: 20rpx; }
-.label { width: 100rpx; color: #888; }
-.input { flex: 1; height: 76rpx; line-height: 76rpx; border: 1px solid #ddd; border-radius: 8rpx; padding: 0 16rpx; }
+.label { width: 100rpx; color: #6e6e73; }
+.input { flex: 1; height: 76rpx; line-height: 76rpx; border: 1px solid #d2d2d7; border-radius: 8rpx; padding: 0 16rpx; }
+.login .field .wd-input { flex: 1; min-width: 0; display: flex; align-items: center; box-sizing: border-box; height: 44px; padding: 0 12px; background: var(--casp-bg-card); border: 1px solid var(--casp-border-strong); border-radius: var(--casp-radius-md); }
+.login .field .wd-input::after { display: none; }
 .btns { margin-top: 32rpx; }
-.primary { background: #007aff; color: #fff; }
-.hint { display: block; color: #aaa; font-size: 24rpx; margin-top: 16rpx; }
-.result { margin-top: 24rpx; padding: 16rpx; background: #f5f5f5; border-radius: 8rpx; word-break: break-all; }
+.primary { background: #0071e3; color: #fff; }
+.hint { display: block; color: #6e6e73; font-size: 24rpx; margin-top: 16rpx; }
+.result { margin-top: 24rpx; padding: 16rpx; background: #f5f5f7; border-radius: 8rpx; word-break: break-all; }
 </style>

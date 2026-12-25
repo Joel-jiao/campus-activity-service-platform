@@ -4,15 +4,17 @@
 
     <view v-else class="content casp-grid">
       <view class="filters">
-        <input v-model="filterName" class="kw" placeholder="分类名称" />
-        <input v-model="filterCode" class="kw" placeholder="分类编码" />
+        <wd-input v-model="filterName" placeholder="分类名称" clearable />
+        <wd-input v-model="filterCode" placeholder="分类编码" clearable />
       </view>
       <view class="filters">
-        <picker :range="statusLabels" @change="onStatusChange">
-          <view class="picker">{{ statusLabels[statusIndex] }}</view>
-        </picker>
-        <button size="mini" class="btn-primary" @click="onSearch">查询</button>
-        <button size="mini" @click="openAdd">新增分类</button>
+        <wd-picker
+          :columns="statusLabels"
+          :model-value="statusLabels[statusIndex]"
+          @confirm="onStatusPicked"
+        />
+        <wd-button type="primary" size="small" @click="onSearch">查询</wd-button>
+        <wd-button type="info" size="small" @click="openAdd">新增分类</wd-button>
         <text class="muted">共 {{ paged.total.value }} 条</text>
       </view>
 
@@ -27,8 +29,8 @@
         <view class="row"><text class="k">排序</text><text class="v">{{ item.sort ?? 0 }}</text></view>
         <view class="row"><text class="k">创建时间</text><text class="v">{{ item.createTime ?? '-' }}</text></view>
         <view class="btns">
-          <button size="mini" @click="openEdit(item)">编辑</button>
-          <button size="mini" @click="onDelete(item)">删除</button>
+          <wd-button type="info" size="small" @click="openEdit(item)">编辑</wd-button>
+          <wd-button type="error" size="small" @click="onDelete(item)">删除</wd-button>
         </view>
       </view>
 
@@ -37,28 +39,38 @@
       </view>
     </view>
 
-    <view v-if="showForm" class="mask" @click="showForm = false">
-      <view class="modal" @click.stop>
+    <wd-popup
+      v-model="showForm"
+      position="center"
+      closable
+      custom-style="width: 86vw; max-width: 520px; background: transparent; overflow: visible;"
+    >
+      <view class="modal">
         <view class="modal-title">{{ formMode === 'add' ? '新增分类' : '编辑分类' }}</view>
-        <input v-model="form.categoryName" class="input" maxlength="64" placeholder="分类名称（必填）" />
-        <input v-model="form.categoryCode" class="input" maxlength="64" placeholder="分类编码（必填，全局唯一）" />
-        <input v-model="form.sort" class="input" type="number" placeholder="排序（默认 0）" />
-        <picker :range="formStatusLabels" @change="onFormStatusChange">
-          <view class="input">状态：{{ formStatusLabels[formStatusIndex] }}</view>
-        </picker>
+        <wd-input v-model="form.categoryName" :maxlength="64" placeholder="分类名称（必填）" clearable />
+        <wd-input v-model="form.categoryCode" :maxlength="64" placeholder="分类编码（必填，全局唯一）" clearable />
+        <wd-input v-model="form.sort" type="number" placeholder="排序（默认 0）" clearable />
+        <wd-picker
+          :columns="formStatusLabels"
+          :model-value="formStatusLabels[formStatusIndex]"
+          label="状态"
+          @confirm="onFormStatusPicked"
+        />
         <view class="hint">分类编码全局唯一，分类删除后编码不可复用</view>
         <view class="btns">
-          <button size="mini" @click="showForm = false">取消</button>
-          <button size="mini" :disabled="submitting" @click="submitForm">{{ submitting ? '提交中…' : '确定' }}</button>
+          <wd-button type="info" size="small" @click="showForm = false">取消</wd-button>
+          <wd-button type="primary" size="small" :disabled="submitting" @click="submitForm">{{ submitting ? '提交中…' : '确定' }}</wd-button>
         </view>
       </view>
-    </view>
+    </wd-popup>
+    <wd-message-box />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { useMessage } from 'wot-design-uni'
 import type { ActivityCategory, CategoryQueryRequest } from '@/api/generated'
 import {
   addCategory,
@@ -78,6 +90,7 @@ const STATUS_VALUES: Array<number | undefined> = [undefined, 1, 0]
 const formStatusLabels = ['启用', '停用']
 const FORM_STATUS_VALUES = [1, 0]
 
+const message = useMessage()
 const ready = ref(false)
 const filterName = ref('')
 const filterCode = ref('')
@@ -126,12 +139,16 @@ function backToPortal(): void {
   if (pages.length > 1) {
     uni.navigateBack({ delta: 1 })
   } else {
-    uni.reLaunch({ url: '/pages-admin/index/index' })
+    uni.switchTab({ url: '/pages/mine/index' })
   }
 }
 
-function onStatusChange(event: { detail: { value: string | number } }): void {
-  statusIndex.value = Number(event.detail.value)
+function onStatusPicked(event: { value?: string | number }): void {
+  const index = statusLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
+  statusIndex.value = index
   onSearch()
 }
 
@@ -165,8 +182,12 @@ function openEdit(item: ActivityCategory): void {
   showForm.value = true
 }
 
-function onFormStatusChange(event: { detail: { value: string | number } }): void {
-  form.status = FORM_STATUS_VALUES[Number(event.detail.value)] ?? 1
+function onFormStatusPicked(event: { value?: string | number }): void {
+  const index = formStatusLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
+  form.status = FORM_STATUS_VALUES[index] ?? 1
 }
 
 async function submitForm(): Promise<void> {
@@ -215,15 +236,17 @@ function onDelete(item: ActivityCategory): void {
   if (!item.id) {
     return
   }
-  uni.showModal({
-    title: '删除分类',
-    content: `确定删除分类「${item.categoryName ?? ''}」吗？被活动引用时不可删除。`,
-    success: (res) => {
-      if (res.confirm) {
+  message
+    .confirm({
+      title: '删除分类',
+      msg: `确定删除分类「${item.categoryName ?? ''}」吗？被活动引用时不可删除。`,
+    })
+    .then((res) => {
+      if (res.action === 'confirm') {
         doDelete(item.id as string)
       }
-    },
-  })
+    })
+    .catch(() => {})
 }
 
 async function doDelete(id: string): Promise<void> {

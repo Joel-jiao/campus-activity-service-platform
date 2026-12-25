@@ -1,6 +1,9 @@
 <template>
   <view class="casp-page dashboard">
-    <view v-if="!ready" class="empty">加载中…</view>
+    <view v-if="!ready" class="empty">
+      <wd-loading size="22" />
+      <text>加载中…</text>
+    </view>
 
     <view v-else>
       <view class="cards">
@@ -25,13 +28,16 @@
       <view class="section">
         <view class="section-head">
           <text class="section-title">活动趋势</text>
-          <picker :range="dayLabels" @change="onDaysChange">
+          <wd-picker :columns="dayLabels" :model-value="currentDayLabel" @confirm="onDaysPicked">
             <view class="picker">近 {{ days }} 天</view>
-          </picker>
+          </wd-picker>
         </view>
 
-        <view v-if="loading" class="empty-sm">加载中…</view>
-        <view v-else-if="trendRows.length === 0" class="empty-sm">暂无趋势数据</view>
+        <view v-if="loading" class="empty-sm">
+          <wd-loading size="18" />
+          <text>加载中…</text>
+        </view>
+        <wd-status-tip v-else-if="trendRows.length === 0" image="" tip="暂无趋势数据" custom-class="empty-sm" />
         <view v-else class="trend">
           <view v-for="row in trendRows" :key="row.date" class="trend-row">
             <text class="date">{{ row.date }}</text>
@@ -70,6 +76,7 @@ const trend = ref<TrendVO[]>([])
 const days = ref(7)
 
 const totalCreditText = computed(() => Number(overview.value?.totalCredit ?? 0).toFixed(2))
+const currentDayLabel = computed(() => dayLabels[DAY_VALUES.indexOf(days.value)] ?? dayLabels[0])
 
 const trendRows = computed(() => {
   const max = trend.value.reduce((acc, item) => {
@@ -117,7 +124,7 @@ function backToPortal(): void {
   if (pages.length > 1) {
     uni.navigateBack({ delta: 1 })
   } else {
-    uni.reLaunch({ url: '/pages-admin/index/index' })
+    uni.switchTab({ url: '/pages/mine/index' })
   }
 }
 
@@ -140,6 +147,14 @@ async function loadData(): Promise<void> {
 function onDaysChange(event: { detail: { value: string | number } }): void {
   days.value = DAY_VALUES[Number(event.detail.value)]
   loadData()
+}
+
+function onDaysPicked(event: { value?: string | number }): void {
+  const index = dayLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
+  onDaysChange({ detail: { value: index } })
 }
 
 onPullDownRefresh(async () => {

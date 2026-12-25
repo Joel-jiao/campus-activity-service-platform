@@ -20,7 +20,8 @@
         <result property="userName" column="userName" jdbcType="VARCHAR"/>
         <result property="userCollege" column="userCollege" jdbcType="VARCHAR"/>
         <result property="userClass" column="userClass" jdbcType="VARCHAR"/>
-        <result property="userPhone" column="userPhone" jdbcType="VARCHAR"/>
+        <result property="userPhone" column="userPhone" jdbcType="VARCHAR"
+                typeHandler="com.yupi.springbootinit.handler.EncryptedPhoneTypeHandler"/>
         <result property="createTime" column="createTime" jdbcType="TIMESTAMP"/>
         <result property="updateTime" column="updateTime" jdbcType="TIMESTAMP"/>
         <result property="deleteTime" column="deleteTime" jdbcType="TIMESTAMP"/>
@@ -54,4 +55,28 @@
         WHERE unionId = #{unionId}
         LIMIT 1
     </select>
+
+    <!-- SEC-10 迁移原始映射：不挂 TypeHandler，直接读取库中存储值（明文或密文） -->
+    <resultMap id="RawPhoneRowMap" type="com.yupi.springbootinit.model.dto.user.UserPhoneRow">
+        <id property="id" column="id"/>
+        <result property="userPhone" column="userPhone"/>
+    </resultMap>
+
+    <select id="selectPlainPhoneRows" resultMap="RawPhoneRowMap">
+        SELECT id, userPhone
+        FROM user
+        WHERE userPhone IS NOT NULL AND userPhone != '' AND userPhone NOT LIKE 'v1:%'
+    </select>
+
+    <select id="selectEncryptedPhoneRows" resultMap="RawPhoneRowMap">
+        SELECT id, userPhone
+        FROM user
+        WHERE userPhone LIKE 'v1:%'
+    </select>
+
+    <update id="updateUserPhoneRaw">
+        UPDATE user
+        SET userPhone = #{userPhone}
+        WHERE id = #{id}
+    </update>
 </mapper>

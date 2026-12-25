@@ -7,9 +7,13 @@ import com.yupi.springbootinit.annotation.OperationLog;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.ResultUtils;
 import com.yupi.springbootinit.constant.UserConstant;
+import com.yupi.springbootinit.model.dto.credit.ActivityScoreQueryRequest;
+import com.yupi.springbootinit.model.dto.credit.ComprehensiveQueryRequest;
 import com.yupi.springbootinit.model.dto.credit.CreditGrantRequest;
 import com.yupi.springbootinit.model.dto.credit.CreditQueryRequest;
 import com.yupi.springbootinit.model.entity.User;
+import com.yupi.springbootinit.model.vo.ActivityScoreVO;
+import com.yupi.springbootinit.model.vo.ComprehensiveScoreVO;
 import com.yupi.springbootinit.model.vo.CreditExcelVO;
 import com.yupi.springbootinit.model.vo.CreditGrantResultVO;
 import com.yupi.springbootinit.model.vo.CreditSummaryVO;
@@ -90,7 +94,7 @@ public class StudentCreditController {
     }
 
     /**
-     * 我的学分汇总（固定三种类型补零 + 合计/总条数）
+     * 我的学分汇总（固定 5 种分值类型 A/B/C/D/STUDY_HOURS 补零 + 合计/总条数）
      *
      * @param request HTTP 请求
      * @return 汇总 VO
@@ -99,6 +103,34 @@ public class StudentCreditController {
     public BaseResponse<CreditSummaryVO> getMySummary(HttpServletRequest request) {
         User loginUser = userService.getLoginUser(request);
         return ResultUtils.success(studentCreditService.getMySummary(loginUser));
+    }
+
+    /**
+     * 我的综测成绩统计分页（CORE D-8：按学年+学期分组，ABCD 加权总分，学时排除，仅本人）
+     *
+     * @param request 查询条件（schoolYear/semester 可选，current/pageSize）
+     * @param httpRequest HTTP 请求
+     * @return 综测成绩分页
+     */
+    @PostMapping("/my/comprehensive/page/vo")
+    public BaseResponse<Page<ComprehensiveScoreVO>> listMyComprehensiveScoreByPage(
+            @RequestBody ComprehensiveQueryRequest request, HttpServletRequest httpRequest) {
+        User loginUser = userService.getLoginUser(httpRequest);
+        return ResultUtils.success(studentCreditService.listMyComprehensiveScorePage(request, loginUser));
+    }
+
+    /**
+     * 我的活动分数统计分页（CORE D-9：仅 ABCD 类记录，学时排除，仅本人）
+     *
+     * @param request 查询条件（schoolYear/semester 可选，current/pageSize）
+     * @param httpRequest HTTP 请求
+     * @return 活动分数分页
+     */
+    @PostMapping("/my/activityScore/page/vo")
+    public BaseResponse<Page<ActivityScoreVO>> listMyActivityScoreByPage(
+            @RequestBody ActivityScoreQueryRequest request, HttpServletRequest httpRequest) {
+        User loginUser = userService.getLoginUser(httpRequest);
+        return ResultUtils.success(studentCreditService.listMyActivityScorePage(request, loginUser));
     }
 
     /**

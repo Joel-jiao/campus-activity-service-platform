@@ -188,7 +188,8 @@ public class ActivityCategoryServiceImpl extends ServiceImpl<ActivityCategoryMap
     public ActivityCategory validCategory(Long id) {
         ThrowUtils.throwIf(id == null || id <= 0, ErrorCode.PARAMS_ERROR, "请选择活动分类");
         ActivityCategory category = this.getById(id);
-        ThrowUtils.throwIf(category == null, ErrorCode.NOT_FOUND_ERROR, "活动分类不存在");
+        // BUS-03：提交活动时的分类字段属入参校验，不存在统一 40000（分类管理端点自身不存在仍 40400）
+        ThrowUtils.throwIf(category == null, ErrorCode.PARAMS_ERROR, "活动分类不存在");
         return category;
     }
 

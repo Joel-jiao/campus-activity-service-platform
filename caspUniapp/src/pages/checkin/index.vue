@@ -4,17 +4,20 @@
       <view class="title">活动签到</view>
       <view class="row"><text class="k">活动 ID</text><text class="v">{{ activityId || '-' }}</text></view>
       <view class="row"><text class="k">提示</text><text class="v">输入发起人公布的 6 位动态码完成签到</text></view>
-      <input
+      <wd-input
         v-model="code"
-        class="code-input"
-        maxlength="6"
         placeholder="请输入 6 位签到码"
+        :maxlength="6"
+        clearable
+        size="large"
+        :no-border="true"
+        custom-style="margin-top: 16px; border: 1px solid var(--casp-border-strong); border-radius: var(--casp-radius-md); background: var(--casp-bg-card); letter-spacing: 4px; text-align: center;"
       />
       <!-- #ifdef MP-WEIXIN -->
-      <button size="mini" @click="onScan">扫码填入</button>
+      <wd-button size="small" type="info" @click="onScan">扫码填入</wd-button>
       <!-- #endif -->
     </view>
-    <button class="btn-primary" :disabled="submitting" @click="onSubmit">提交签到</button>
+    <wd-button type="primary" size="large" block :disabled="submitting" :loading="submitting" @click="onSubmit">提交签到</wd-button>
   </view>
 </template>
 
@@ -32,6 +35,10 @@ const code = ref('')
 const submitting = ref(false)
 
 onLoad((options) => {
+  // CORE D-11：主包页加载即登录守卫
+  if (!requireLogin()) {
+    return
+  }
   const id = options && typeof options.activityId === 'string' ? options.activityId : ''
   activityId.value = id
   if (!id) {
@@ -56,7 +63,7 @@ function onSubmit(): void {
   withConcurrentRetry(() => doCheckIn(body))
     .then(() => {
       successToast('签到成功')
-      // 返回来源页（我的报名/详情）后由 onShow 刷新状态
+      // 返回来源页（详情）后由 onShow 刷新状态
       setTimeout(() => uni.navigateBack(), 800)
     })
     .catch((err: unknown) => {

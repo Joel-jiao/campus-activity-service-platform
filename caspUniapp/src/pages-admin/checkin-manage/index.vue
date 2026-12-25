@@ -13,38 +13,42 @@
         <view class="code-row">
           <text v-if="codeInfo?.code" class="code-value">{{ codeInfo.code }}</text>
           <text v-else class="muted">尚未获取</text>
-          <button size="mini" class="btn-primary" :disabled="codeLoading" @click="loadCode">{{ codeLoading ? '获取中…' : codeInfo?.code ? '刷新' : '获取签到码' }}</button>
+          <wd-button type="primary" size="small" :disabled="codeLoading" @click="loadCode">{{ codeLoading ? '获取中…' : codeInfo?.code ? '刷新' : '获取签到码' }}</wd-button>
         </view>
         <view v-if="codeInfo?.expireTime" class="row"><text class="k">过期时间</text><text class="v">{{ codeInfo.expireTime }}</text></view>
       </view>
 
       <view class="section manual-section">
         <view class="section-title">手动补签（type=4）</view>
-        <input v-model="manualUserId" class="input" type="number" placeholder="被补签用户 ID（必填）" />
-        <input v-model="manualReason" class="input" maxlength="255" placeholder="补签原因（可选，≤255）" />
-        <button size="mini" class="btn-primary" :disabled="manualSubmitting" @click="onManualCheckIn">
+        <wd-input v-model="manualUserId" type="number" placeholder="被补签用户 ID（必填）" clearable />
+        <wd-input v-model="manualReason" :maxlength="255" placeholder="补签原因（可选，≤255）" clearable />
+        <wd-button type="primary" size="small" :disabled="manualSubmitting" @click="onManualCheckIn">
           {{ manualSubmitting ? '提交中…' : '确认补签' }}
-        </button>
+        </wd-button>
       </view>
 
       <view class="section records-section casp-grid">
         <view class="section-title">签到记录</view>
         <view class="filters">
-          <input
+          <wd-input
             v-model="keyword"
-            class="kw"
             placeholder="搜索学号/姓名"
             confirm-type="search"
+            clearable
             @confirm="onSearch"
           />
-          <picker :range="statusLabels" @change="onStatusChange">
-            <view class="picker">{{ statusLabels[statusIndex] }}</view>
-          </picker>
+          <wd-picker
+            :columns="statusLabels"
+            :model-value="statusLabels[statusIndex]"
+            @confirm="onStatusPicked"
+          />
         </view>
         <view class="filters">
-          <picker :range="typeLabels" @change="onTypeChange">
-            <view class="picker">{{ typeLabels[typeIndex] }}</view>
-          </picker>
+          <wd-picker
+            :columns="typeLabels"
+            :model-value="typeLabels[typeIndex]"
+            @confirm="onTypePicked"
+          />
           <text class="muted total">共 {{ paged.total.value }} 条</text>
         </view>
 
@@ -60,7 +64,7 @@
           <view class="row"><text class="k">签到码</text><text class="v">{{ item.checkInCode ?? '-' }}</text></view>
           <view v-if="item.location" class="row"><text class="k">位置</text><text class="v">{{ item.location }}</text></view>
           <view v-if="item.status === 1 || item.status === 2 || item.status === 3" class="btns">
-            <button size="mini" @click="openInvalid(item)">作废</button>
+            <wd-button type="info" size="small" @click="openInvalid(item)">作废</wd-button>
           </view>
         </view>
 
@@ -70,21 +74,26 @@
       </view>
     </view>
 
-    <view v-if="showInvalid" class="mask" @click="showInvalid = false">
-      <view class="modal" @click.stop>
+    <wd-popup
+      v-model="showInvalid"
+      position="center"
+      closable
+      custom-style="width: 86vw; max-width: 520px; background: transparent; overflow: visible;"
+    >
+      <view class="modal">
         <view class="modal-title">作废签到：{{ invalidTarget?.userName ?? '' }}</view>
-        <textarea
+        <wd-textarea
           v-model="invalidReason"
-          class="textarea"
-          maxlength="255"
           placeholder="作废原因（可选，≤255）"
+          :maxlength="255"
+          show-word-limit
         />
         <view class="btns">
-          <button size="mini" @click="showInvalid = false">取消</button>
-          <button size="mini" class="btn-danger" :disabled="submitting" @click="doInvalid">确认作废</button>
+          <wd-button type="info" size="small" @click="showInvalid = false">取消</wd-button>
+          <wd-button type="error" size="small" :disabled="submitting" @click="doInvalid">确认作废</wd-button>
         </view>
       </view>
-    </view>
+    </wd-popup>
   </view>
 </template>
 
@@ -213,16 +222,22 @@ function onSearch(): void {
   paged.reload({ keyword: keyword.value } as Partial<CheckInQueryRequest>).catch((err: unknown) => handleAuthError(err))
 }
 
-function onStatusChange(event: { detail: { value: string | number } }): void {
-  const index = Number(event.detail.value)
+function onStatusPicked(event: { value?: string | number }): void {
+  const index = statusLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
   statusIndex.value = index
   paged
     .reload({ status: STATUS_VALUES[index] } as Partial<CheckInQueryRequest>)
     .catch((err: unknown) => handleAuthError(err))
 }
 
-function onTypeChange(event: { detail: { value: string | number } }): void {
-  const index = Number(event.detail.value)
+function onTypePicked(event: { value?: string | number }): void {
+  const index = typeLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
   typeIndex.value = index
   paged
     .reload({ checkInType: TYPE_VALUES[index] } as Partial<CheckInQueryRequest>)

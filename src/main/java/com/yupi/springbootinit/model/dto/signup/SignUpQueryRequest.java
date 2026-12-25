@@ -34,5 +34,20 @@ public class SignUpQueryRequest extends PageRequest implements Serializable {
      */
     private String keyword;
 
+    /**
+     * 活动大类 id（可选，按关联活动过滤；/my 生效）
+     */
+    private Long categoryId;
+
+    /**
+     * 活动学年（可选，按关联活动过滤；/my 生效）
+     */
+    private String schoolYear;
+
+    /**
+     * 活动学期（可选，按关联活动过滤；/my 生效）
+     */
+    private String semester;
+
     private static final long serialVersionUID = 1L;
 }

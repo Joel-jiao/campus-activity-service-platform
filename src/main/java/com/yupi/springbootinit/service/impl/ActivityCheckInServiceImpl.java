@@ -57,9 +57,11 @@ import java.util.stream.Collectors;
  * 关键约束（见 R4 plan §4.2、§5.3-§5.6）：
  * 1. /do 固定顺序：登录参数 → 报名前置（无/非法 40315、已签到 40316）→ 活动进行中（40311）
  *    → HMAC 动态码（40317）→ 重复/复用判定 → 写 checkin → 报名 CAS 1→3，同事务；
+ *    BUS-01：CAS 失败时按当前读最新报名状态分类——已签到（3，并发下其他请求已成功）统一 40316，
+ *    其余状态变化（取消/驳回/爽约/行缺失）仍 40315；
  * 2. 唯一键 uk_activity_user(activityId,userId,deleteTime)：作废只置 status=4 不写 deleteTime，
  *    重签必须命中同 id 条件 UPDATE 复用，禁止 INSERT 撞键；
- * 3. /manual 仅接受补签 type=4，落 checkInType=4/status=3，不做爽约 4→3 纠正；
+ * 3. /manual 仅接受补签 type=4，落 checkInType=4/status=3，不做爽约 4→3 纠正；CAS 失败分类同 /do（BUS-01）；
  * 4. /invalid 条件 UPDATE 1/2/3→4，报名为 3 时 CAS 回退 3→1，重复作废 40315；
  * 5. /list 的 activityId 必填 + 发起人/管理员行级权限，pageSize ≤ 20，排序白名单；
  * 6. 不发通知、不动 currentParticipants、不新增错误码。
@@ -191,10 +193,11 @@ public class ActivityCheckInServiceImpl
         ActivityCheckIn fresh = buildQrCheckIn(signUp, loginUser, activity, code, location, ipAddress, now);
         writeCheckInWithReuse(oldCheckIn, fresh);
 
-        // 7) 报名 CAS 1→3；false 抛错回滚，第 6 步写入一并回滚
+        // 7) 报名 CAS 1→3；false 抛错回滚，第 6 步写入一并回滚（BUS-01：并发已签到统一 40316）
         boolean marked = activitySignUpService.casMarkCheckedIn(signUp.getId());
-        ThrowUtils.throwIf(!marked,
-                ErrorCode.SIGN_UP_INVALID_ERROR, "报名状态已变更，请刷新后重试");
+        if (!marked) {
+            throw resolveCasMarkFailure(signUp.getId(), "请勿重复签到");
+        }
 
         // R6 T5.2：签到成功后事务提交旁路通知签到学生本人；迟到结论直接复用 fresh 已判定状态，不重算窗口
         boolean lateCheckIn = CheckInStatusEnum.LATE.getValue().equals(fresh.getStatus());
@@ -262,10 +265,11 @@ public class ActivityCheckInServiceImpl
         ActivityCheckIn fresh = buildManualCheckIn(signUp, targetUser, ipAddress, now);
         writeCheckInWithReuse(oldCheckIn, fresh);
 
-        // 5) 报名 CAS 1→3，失败整体回滚
+        // 5) 报名 CAS 1→3，失败整体回滚（BUS-01：并发已签到统一 40316）
         boolean marked = activitySignUpService.casMarkCheckedIn(signUp.getId());
-        ThrowUtils.throwIf(!marked,
-                ErrorCode.SIGN_UP_INVALID_ERROR, "报名状态已变更，请刷新后重试");
+        if (!marked) {
+            throw resolveCasMarkFailure(signUp.getId(), "该用户已签到，请勿重复操作");
+        }
 
         // R6 T5.2：补签通知接收人必须是被补签学生 targetUserId（即 signUp.userId），严禁发给操作管理员
         final String manualCheckInTime = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(now);
@@ -517,6 +521,28 @@ public class ActivityCheckInServiceImpl
             return CheckInStatusEnum.LATE.getValue();
         }
         return CheckInStatusEnum.NORMAL.getValue();
+    }
+
+    /**
+     * BUS-01：报名 CAS 1→3 失败后的错误分类。
+     * <p>
+     * 必须用 FOR UPDATE 当前读而非普通 SELECT：本事务步骤 2/3 的普通 SELECT 已在 RR 下建立 read-view，
+     * 普通读看不到并发事务刚提交的报名状态（仍为 1），会误判为 40315。当前读最新已提交状态：
+     * 若为 3（已签到，说明并发其他请求已完成签到）→ 与顺序重复签到统一为 40316 并透传重复文案；
+     * 其他状态（取消/驳回/爽约/行缺失）→ 保留 40315「报名状态已变更，请刷新后重试」。
+     *
+     * @param signUpId      报名记录 id
+     * @param repeatMessage 重复签到文案（与顺序重复签到保持一致）
+     * @return 应抛出的业务异常
+     */
+    BusinessException resolveCasMarkFailure(Long signUpId, String repeatMessage) {
+        ActivitySignUp latest = activitySignUpService.getOne(new QueryWrapper<ActivitySignUp>()
+                .eq("id", signUpId)
+                .last("LIMIT 1 FOR UPDATE"), false);
+        if (latest != null && SignUpStatusEnum.CHECKED_IN.getValue().equals(latest.getStatus())) {
+            return new BusinessException(ErrorCode.CHECK_IN_REPEAT_ERROR, repeatMessage);
+        }
+        return new BusinessException(ErrorCode.SIGN_UP_INVALID_ERROR, "报名状态已变更，请刷新后重试");
     }
 
     /**

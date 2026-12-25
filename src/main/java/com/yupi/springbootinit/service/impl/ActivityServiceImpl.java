@@ -21,7 +21,9 @@ import com.yupi.springbootinit.model.entity.ActivityCategory;
 import com.yupi.springbootinit.model.entity.ActivitySignUp;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.enums.ActivityStatusEnum;
+import com.yupi.springbootinit.model.enums.CreditTypeEnum;
 import com.yupi.springbootinit.model.enums.NotifyTypeEnum;
+import com.yupi.springbootinit.model.enums.SignUpStatusEnum;
 import com.yupi.springbootinit.model.vo.ActivityStatisticsVO;
 import com.yupi.springbootinit.model.vo.ActivityVO;
 import com.yupi.springbootinit.service.ActivityCategoryService;
@@ -47,6 +49,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -96,6 +99,61 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
     private static final BigDecimal CREDIT_MAX = new BigDecimal("99.99");
 
     /**
+     * 学时上限 decimal(5,2) → 99.99
+     */
+    private static final BigDecimal STUDY_HOURS_MAX = new BigDecimal("99.99");
+
+    /**
+     * 发起者电话：11 位手机号
+     */
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^1[3-9]\\d{9}$");
+
+    /**
+     * 学年格式：YYYY-YYYY
+     */
+    private static final Pattern SCHOOL_YEAR_PATTERN = Pattern.compile("^\\d{4}-\\d{4}$");
+
+    /**
+     * 控制字符（C0 与 DEL）
+     */
+    private static final Pattern CONTROL_CHAR_PATTERN = Pattern.compile("[\\u0000-\\u001F\\u007F]");
+
+    /**
+     * 学期白名单
+     */
+    private static final Set<String> SEMESTER_WHITELIST = new HashSet<>(Arrays.asList("第一学期", "第二学期"));
+
+    /**
+     * 公开列表报名场景筛选白名单
+     */
+    private static final Set<String> SIGN_UP_STATE_WHITELIST = new HashSet<>(Arrays.asList("PREVIEW", "OPEN"));
+
+    /**
+     * 发起者电话列长 varchar(20)
+     */
+    private static final int PHONE_MAX_LENGTH = 20;
+
+    /**
+     * 发起者学工号列长 varchar(32)
+     */
+    private static final int STUDENT_NO_MAX_LENGTH = 32;
+
+    /**
+     * 发起单位/面向年级/面向对象/面向群体列长 varchar(64)
+     */
+    private static final int SHORT_TEXT_MAX_LENGTH = 64;
+
+    /**
+     * 视频链接列长 varchar(512)
+     */
+    private static final int VIDEO_LINK_MAX_LENGTH = 512;
+
+    /**
+     * 注意事项/活动图片列长 varchar(1024)
+     */
+    private static final int LONG_TEXT_MAX_LENGTH = 1024;
+
+    /**
      * 全端统一分页大小上限（管理端也不放宽）
      */
     private static final int PAGE_SIZE_MAX = 20;
@@ -140,6 +198,9 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
         ThrowUtils.throwIf(activityAddRequest == null, ErrorCode.PARAMS_ERROR, "请求参数为空");
         ThrowUtils.throwIf(loginUser == null || loginUser.getId() == null,
                 ErrorCode.NOT_LOGIN_ERROR, "登录状态已失效，请重新登录");
+        // CORE D-5：发起者电话/学工号/发起单位缺省带出登录人资料
+        applyOrganizerDefaults(activityAddRequest, loginUser.getUserPhone(),
+                loginUser.getStudentNo(), loginUser.getUserCollege());
         // 统一业务校验，返回 trim 后的标题
         String title = validateActivityFields(activityAddRequest);
         // 创建时分类必须存在且为启用状态
@@ -150,7 +211,7 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
         Activity activity = new Activity();
         BeanUtils.copyProperties(activityAddRequest, activity);
         activity.setActivityTitle(title);
-        // 服务端托管字段：组织者快照、名额、版本、状态、审核字段
+        // 服务端托管字段：组织者快照、名额、版本、状态、审核字段、申请时间
         activity.setId(null);
         activity.setOrganizerId(loginUser.getId());
         String organizerName = StringUtils.defaultIfBlank(loginUser.getUserName(), loginUser.getUserAccount());
@@ -160,6 +221,7 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
         activity.setMaxParticipants(normalizeMax(activityAddRequest.getMaxParticipants()));
         activity.setCredit(normalizeCredit(activityAddRequest.getCredit()));
         activity.setNeedAudit(normalizeNeedAudit(activityAddRequest.getNeedAudit()));
+        activity.setApplyTime(new Date());
         // 管理员创建直接通过；普通用户创建进入待审核
         Integer initialStatus = userService.isAdmin(loginUser)
                 ? ActivityStatusEnum.AUDIT_PASS.getValue()
@@ -188,7 +250,11 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
         // 1. 鉴权先于状态判断，保证非 owner 在任何状态下都得到 40310（G3-4）
         checkOwnerOrAdmin(oldActivity, loginUser);
 
-        // 2. D-3 状态字段冻结：进行中/已结束/已取消 禁止变更 7 个受限字段
+        // CORE D-5：编辑为整表单提交，发起者三项为空时保留原记录值（兼容存量活动/部分表单）
+        applyOrganizerDefaults(activityEditRequest, oldActivity.getOrganizerPhone(),
+                oldActivity.getOrganizerStudentNo(), oldActivity.getOrganizerUnit());
+
+        // 2. D-3 状态字段冻结：进行中/已结束/已取消 禁止变更受限字段
         Integer oldStatus = oldActivity.getStatus();
         if (oldStatus != null && EDIT_LOCKED_STATUSES.contains(oldStatus)) {
             ThrowUtils.throwIf(isRestrictedChanged(activityEditRequest, oldActivity),
@@ -236,6 +302,21 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
                 .set("endTime", activityEditRequest.getEndTime())
                 .set("credit", normalizeCredit(activityEditRequest.getCredit()))
                 .set("needAudit", normalizeNeedAudit(activityEditRequest.getNeedAudit()))
+                // CORE 专项：14 个可编辑新字段（applyTime 只读不更新）
+                .set("activityAttr", activityEditRequest.getActivityAttr())
+                .set("organizerPhone", activityEditRequest.getOrganizerPhone())
+                .set("organizerStudentNo", activityEditRequest.getOrganizerStudentNo())
+                .set("organizerUnit", activityEditRequest.getOrganizerUnit())
+                .set("targetGrade", activityEditRequest.getTargetGrade())
+                .set("targetObject", activityEditRequest.getTargetObject())
+                .set("isClubActivity", activityEditRequest.getIsClubActivity())
+                .set("schoolYear", activityEditRequest.getSchoolYear())
+                .set("semester", activityEditRequest.getSemester())
+                .set("studyHours", activityEditRequest.getStudyHours())
+                .set("videoLink", activityEditRequest.getVideoLink())
+                .set("targetGroup", activityEditRequest.getTargetGroup())
+                .set("notes", activityEditRequest.getNotes())
+                .set("activityImages", activityEditRequest.getActivityImages())
                 .setSql("version = version + 1")
                 .setSql("updateTime = NOW()");
         // 5. 驳回态(4)编辑提交后重新进入待审核(0)；历史审核意见保留作为痕迹
@@ -333,18 +414,29 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
                 vo.setCategoryName(category.getCategoryName());
             }
         }
+        // 活动属性中文名
+        CreditTypeEnum attrEnum = CreditTypeEnum.getEnumByValue(activity.getActivityAttr());
+        vo.setActivityAttrText(attrEnum == null ? null : attrEnum.getText());
         // 剩余名额：max=0（不限）→ null
         vo.setRemainingParticipants(calcRemaining(activity));
         // 当前查看人是否已有效报名（详情实时查询）
         boolean registered = false;
+        // CORE D-4：本人是否完成活动（sign_up.status=3 已签到 → 已完成），按当前登录人派生
+        boolean completed = false;
         if (viewer != null && viewer.getId() != null) {
             Long count = activitySignUpMapper.selectCount(new QueryWrapper<ActivitySignUp>()
                     .eq("activityId", id)
                     .eq("userId", viewer.getId())
                     .in("status", ActivityConstant.EFFECTIVE_SIGN_UP_STATUSES));
             registered = count != null && count > 0;
+            Long completedCount = activitySignUpMapper.selectCount(new QueryWrapper<ActivitySignUp>()
+                    .eq("activityId", id)
+                    .eq("userId", viewer.getId())
+                    .eq("status", SignUpStatusEnum.CHECKED_IN.getValue()));
+            completed = completedCount != null && completedCount > 0;
         }
         vo.setRegistered(registered);
+        vo.setCompleted(completed);
         // 非特权视角裁剪审核人与驳回原因
         if (!privileged) {
             vo.setAuditUserId(null);
@@ -359,6 +451,19 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
         QueryWrapper<Activity> queryWrapper = buildBaseQueryWrapper(activityQueryRequest);
         // D-4：公开列表强制 status=1，忽略请求中的 status / organizerId
         queryWrapper.eq("status", ActivityStatusEnum.AUDIT_PASS.getValue());
+        // CORE D-6：可选报名场景筛选（PREVIEW 活动预告 / OPEN 可参加活动）；缺省保持旧行为
+        String signUpState = StringUtils.trimToNull(activityQueryRequest.getSignUpState());
+        if (signUpState != null) {
+            ThrowUtils.throwIf(!SIGN_UP_STATE_WHITELIST.contains(signUpState),
+                    ErrorCode.PARAMS_ERROR, "signUpState 仅支持 PREVIEW 或 OPEN");
+            if ("PREVIEW".equals(signUpState)) {
+                queryWrapper.apply("signUpStartTime > NOW()");
+            } else {
+                queryWrapper.apply("(signUpStartTime IS NULL OR signUpStartTime <= NOW())");
+                queryWrapper.apply("(signUpEndTime IS NULL OR signUpEndTime >= NOW())");
+                queryWrapper.apply("(maxParticipants = 0 OR currentParticipants < maxParticipants)");
+            }
+        }
         Page<Activity> activityPage = this.page(
                 new Page<>(activityQueryRequest.getCurrent(), activityQueryRequest.getPageSize()), queryWrapper);
         List<ActivityVO> voList = buildActivityVOList(activityPage.getRecords(), viewer);
@@ -416,6 +521,10 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
         queryWrapper.eq(req.getCategoryId() != null, "categoryId", req.getCategoryId());
         queryWrapper.ge(req.getStartTimeBegin() != null, "startTime", req.getStartTimeBegin());
         queryWrapper.le(req.getStartTimeEnd() != null, "startTime", req.getStartTimeEnd());
+        String schoolYear = StringUtils.trimToNull(req.getSchoolYear());
+        queryWrapper.eq(schoolYear != null, "schoolYear", schoolYear);
+        String semester = StringUtils.trimToNull(req.getSemester());
+        queryWrapper.eq(semester != null, "semester", semester);
         // 排序：字符校验 + 白名单，否则默认 createTime DESC
         String sortField = req.getSortField();
         if (SqlUtils.validSortField(sortField) && SORT_FIELD_WHITELIST.contains(sortField)) {
@@ -467,6 +576,8 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
             ActivityVO vo = new ActivityVO();
             BeanUtils.copyProperties(activity, vo);
             vo.setCategoryName(categoryNameMap.get(activity.getCategoryId()));
+            CreditTypeEnum attrEnum = CreditTypeEnum.getEnumByValue(activity.getActivityAttr());
+            vo.setActivityAttrText(attrEnum == null ? null : attrEnum.getText());
             vo.setRemainingParticipants(calcRemaining(activity));
             // R3 批量填充：与详情/C8 同口径 status IN (0,1,3)；匿名或无关系为 false
             vo.setRegistered(registeredIdSet.contains(activity.getId()));
@@ -735,22 +846,23 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
         ThrowUtils.throwIf(StringUtils.isBlank(title), ErrorCode.PARAMS_ERROR, "活动标题不能为空");
         ThrowUtils.throwIf(title.length() > TITLE_MAX_LENGTH,
                 ErrorCode.PARAMS_ERROR, "活动标题不能超过 256 个字符");
-        if (StringUtils.isNotBlank(req.getActivityDesc())) {
-            ThrowUtils.throwIf(req.getActivityDesc().length() > DESC_MAX_LENGTH,
-                    ErrorCode.PARAMS_ERROR, "活动简介不能超过 5000 个字符");
-        }
-        if (StringUtils.isNotBlank(req.getCoverImage())) {
-            ThrowUtils.throwIf(req.getCoverImage().length() > COVER_MAX_LENGTH,
+        // CORE D-4：活动介绍/活动地点收紧为必填
+        req.setActivityDesc(requireText(req.getActivityDesc(), "活动介绍不能为空",
+                DESC_MAX_LENGTH, "活动介绍"));
+        req.setLocation(requireText(req.getLocation(), "活动地点不能为空",
+                LOCATION_MAX_LENGTH, "活动地点"));
+        String coverImage = StringUtils.trimToNull(req.getCoverImage());
+        if (coverImage != null) {
+            ThrowUtils.throwIf(coverImage.length() > COVER_MAX_LENGTH,
                     ErrorCode.PARAMS_ERROR, "封面图地址不能超过 512 个字符");
         }
-        if (StringUtils.isNotBlank(req.getLocation())) {
-            ThrowUtils.throwIf(req.getLocation().length() > LOCATION_MAX_LENGTH,
-                    ErrorCode.PARAMS_ERROR, "活动地点不能超过 256 个字符");
-        }
+        req.setCoverImage(coverImage);
         ThrowUtils.throwIf(req.getCategoryId() == null || req.getCategoryId() <= 0,
                 ErrorCode.PARAMS_ERROR, "请选择活动分类");
-        Integer maxParticipants = req.getMaxParticipants();
-        ThrowUtils.throwIf(maxParticipants != null && maxParticipants < 0,
+        // CORE D-4：招募人数必填（0 表示不限）
+        ThrowUtils.throwIf(req.getMaxParticipants() == null,
+                ErrorCode.PARAMS_ERROR, "招募人数不能为空");
+        ThrowUtils.throwIf(req.getMaxParticipants() < 0,
                 ErrorCode.PARAMS_ERROR, "人数上限不能为负数（0 表示不限名额）");
         BigDecimal credit = req.getCredit();
         if (credit != null) {
@@ -767,18 +879,134 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
         ThrowUtils.throwIf(req.getEndTime() == null, ErrorCode.PARAMS_ERROR, "活动结束时间不能为空");
         ThrowUtils.throwIf(!req.getStartTime().before(req.getEndTime()),
                 ErrorCode.PARAMS_ERROR, "活动开始时间必须早于活动结束时间");
-        // 报名窗口可空；填写则开始 < 结束，且报名截止不晚于活动开始
+        // CORE D-4：活动申请开始/结束时间收紧为必填；申请开始 < 申请结束，且申请截止不晚于活动开始
         Date signUpStart = req.getSignUpStartTime();
         Date signUpEnd = req.getSignUpEndTime();
-        if (signUpStart != null && signUpEnd != null) {
-            ThrowUtils.throwIf(!signUpStart.before(signUpEnd),
-                    ErrorCode.PARAMS_ERROR, "报名开始时间必须早于报名结束时间");
-        }
-        if (signUpEnd != null) {
-            ThrowUtils.throwIf(signUpEnd.after(req.getStartTime()),
-                    ErrorCode.PARAMS_ERROR, "报名结束时间不能晚于活动开始时间");
-        }
+        ThrowUtils.throwIf(signUpStart == null, ErrorCode.PARAMS_ERROR, "活动申请开始时间不能为空");
+        ThrowUtils.throwIf(signUpEnd == null, ErrorCode.PARAMS_ERROR, "活动申请结束时间不能为空");
+        ThrowUtils.throwIf(!signUpStart.before(signUpEnd),
+                ErrorCode.PARAMS_ERROR, "报名开始时间必须早于报名结束时间");
+        ThrowUtils.throwIf(signUpEnd.after(req.getStartTime()),
+                ErrorCode.PARAMS_ERROR, "报名结束时间不能晚于活动开始时间");
+        validateCoreFields(req);
         return title;
+    }
+
+    /**
+     * CORE D-4/D-5：活动详情表新增字段必填/格式/边界校验（并就地 trim 规范化）
+     */
+    private void validateCoreFields(ActivityAddRequest req) {
+        // 活动属性（A/B/C/D/STUDY_HOURS）
+        CreditTypeEnum attrEnum = CreditTypeEnum.getEnumByValue(StringUtils.trim(req.getActivityAttr()));
+        ThrowUtils.throwIf(attrEnum == null,
+                ErrorCode.PARAMS_ERROR, "活动属性非法，可选值 A/B/C/D/STUDY_HOURS");
+        req.setActivityAttr(attrEnum.getValue());
+        // 发起者电话（11 位手机号）
+        String organizerPhone = requireText(req.getOrganizerPhone(), "发起者电话不能为空",
+                PHONE_MAX_LENGTH, "发起者电话");
+        ThrowUtils.throwIf(!PHONE_PATTERN.matcher(organizerPhone).matches(),
+                ErrorCode.PARAMS_ERROR, "发起者电话格式不正确（须为 11 位手机号）");
+        req.setOrganizerPhone(organizerPhone);
+        // 发起者学工号
+        req.setOrganizerStudentNo(requireText(req.getOrganizerStudentNo(), "发起者学工号不能为空",
+                STUDENT_NO_MAX_LENGTH, "发起者学工号"));
+        // 发起单位（可空）
+        req.setOrganizerUnit(optionalText(req.getOrganizerUnit(), SHORT_TEXT_MAX_LENGTH, "发起单位"));
+        // 面向年级/面向对象/面向群体
+        req.setTargetGrade(requireText(req.getTargetGrade(), "面向年级不能为空",
+                SHORT_TEXT_MAX_LENGTH, "面向年级"));
+        req.setTargetObject(requireText(req.getTargetObject(), "面向对象不能为空",
+                SHORT_TEXT_MAX_LENGTH, "面向对象"));
+        req.setTargetGroup(requireText(req.getTargetGroup(), "面向群体不能为空",
+                SHORT_TEXT_MAX_LENGTH, "面向群体"));
+        // 是否为社团活动
+        Integer isClubActivity = req.getIsClubActivity();
+        ThrowUtils.throwIf(isClubActivity == null || (isClubActivity != 0 && isClubActivity != 1),
+                ErrorCode.PARAMS_ERROR, "是否为社团活动仅允许 0(否) 或 1(是)");
+        // 活动学年（YYYY-YYYY 且相邻年）
+        String schoolYear = StringUtils.trim(req.getSchoolYear());
+        ThrowUtils.throwIf(StringUtils.isBlank(schoolYear),
+                ErrorCode.PARAMS_ERROR, "活动学年不能为空");
+        ThrowUtils.throwIf(!SCHOOL_YEAR_PATTERN.matcher(schoolYear).matches(),
+                ErrorCode.PARAMS_ERROR, "活动学年格式不正确（示例 2026-2027）");
+        int startYear = Integer.parseInt(schoolYear.substring(0, 4));
+        int endYear = Integer.parseInt(schoolYear.substring(5, 9));
+        ThrowUtils.throwIf(endYear != startYear + 1,
+                ErrorCode.PARAMS_ERROR, "活动学年须为相邻的两个年份（如 2026-2027）");
+        req.setSchoolYear(schoolYear);
+        // 活动学期（第一学期/第二学期）
+        String semester = StringUtils.trim(req.getSemester());
+        ThrowUtils.throwIf(StringUtils.isBlank(semester),
+                ErrorCode.PARAMS_ERROR, "活动学期不能为空");
+        ThrowUtils.throwIf(!SEMESTER_WHITELIST.contains(semester),
+                ErrorCode.PARAMS_ERROR, "活动学期仅支持 第一学期/第二学期");
+        req.setSemester(semester);
+        // 学时（必填 0~99.99，最多两位小数；属性=STUDY_HOURS 时须 >0）
+        BigDecimal studyHours = req.getStudyHours();
+        ThrowUtils.throwIf(studyHours == null, ErrorCode.PARAMS_ERROR, "学时不能为空");
+        ThrowUtils.throwIf(studyHours.signum() < 0, ErrorCode.PARAMS_ERROR, "学时不能为负数");
+        ThrowUtils.throwIf(studyHours.compareTo(STUDY_HOURS_MAX) > 0,
+                ErrorCode.PARAMS_ERROR, "学时不能超过 99.99");
+        ThrowUtils.throwIf(studyHours.scale() > 2,
+                ErrorCode.PARAMS_ERROR, "学时最多两位小数");
+        if (attrEnum == CreditTypeEnum.STUDY_HOURS) {
+            ThrowUtils.throwIf(studyHours.signum() <= 0,
+                    ErrorCode.PARAMS_ERROR, "活动属性为学时，学时须大于 0");
+        }
+        // 视频链接（可空，http/https）
+        String videoLink = optionalText(req.getVideoLink(), VIDEO_LINK_MAX_LENGTH, "视频链接");
+        if (videoLink != null) {
+            ThrowUtils.throwIf(!videoLink.startsWith("http://") && !videoLink.startsWith("https://"),
+                    ErrorCode.PARAMS_ERROR, "视频链接须以 http:// 或 https:// 开头");
+        }
+        req.setVideoLink(videoLink);
+        // 注意事项/活动图片（可空，≤1024）
+        req.setNotes(optionalText(req.getNotes(), LONG_TEXT_MAX_LENGTH, "注意事项"));
+        req.setActivityImages(optionalText(req.getActivityImages(), LONG_TEXT_MAX_LENGTH, "活动图片"));
+    }
+
+    /**
+     * 必填文本：trim 非空、长度上限、拒绝控制字符
+     */
+    private static String requireText(String raw, String blankMessage, int maxLength, String label) {
+        String value = StringUtils.trim(raw);
+        ThrowUtils.throwIf(StringUtils.isBlank(value), ErrorCode.PARAMS_ERROR, blankMessage);
+        ThrowUtils.throwIf(value.length() > maxLength,
+                ErrorCode.PARAMS_ERROR, label + "不能超过 " + maxLength + " 个字符");
+        ThrowUtils.throwIf(CONTROL_CHAR_PATTERN.matcher(value).find(),
+                ErrorCode.PARAMS_ERROR, label + "不能包含控制字符");
+        return value;
+    }
+
+    /**
+     * 可选文本：空白归一为 null，非空时校验长度与控制字符
+     */
+    private static String optionalText(String raw, int maxLength, String label) {
+        String value = StringUtils.trimToNull(raw);
+        if (value == null) {
+            return null;
+        }
+        ThrowUtils.throwIf(value.length() > maxLength,
+                ErrorCode.PARAMS_ERROR, label + "不能超过 " + maxLength + " 个字符");
+        ThrowUtils.throwIf(CONTROL_CHAR_PATTERN.matcher(value).find(),
+                ErrorCode.PARAMS_ERROR, label + "不能包含控制字符");
+        return value;
+    }
+
+    /**
+     * CORE D-5：发起者电话/学工号/发起单位缺省补齐（仅补空白项）
+     */
+    private static void applyOrganizerDefaults(ActivityAddRequest req, String phone,
+                                                String studentNo, String unit) {
+        if (StringUtils.isBlank(req.getOrganizerPhone())) {
+            req.setOrganizerPhone(phone);
+        }
+        if (StringUtils.isBlank(req.getOrganizerStudentNo())) {
+            req.setOrganizerStudentNo(studentNo);
+        }
+        if (StringUtils.isBlank(req.getOrganizerUnit())) {
+            req.setOrganizerUnit(unit);
+        }
     }
 
     /**
@@ -807,7 +1035,25 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
         }
         BigDecimal reqCredit = normalizeCredit(req.getCredit());
         BigDecimal oldCredit = normalizeCredit(old.getCredit());
-        return reqCredit.compareTo(oldCredit) != 0;
+        if (reqCredit.compareTo(oldCredit) != 0) {
+            return true;
+        }
+        // CORE：活动属性/学年/学期/学时影响发分与统计，一并纳入受限字段冻结
+        if (!Objects.equals(StringUtils.trimToNull(req.getActivityAttr()),
+                StringUtils.trimToNull(old.getActivityAttr()))) {
+            return true;
+        }
+        if (!Objects.equals(StringUtils.trimToNull(req.getSchoolYear()),
+                StringUtils.trimToNull(old.getSchoolYear()))) {
+            return true;
+        }
+        if (!Objects.equals(StringUtils.trimToNull(req.getSemester()),
+                StringUtils.trimToNull(old.getSemester()))) {
+            return true;
+        }
+        BigDecimal reqStudyHours = req.getStudyHours() == null ? BigDecimal.ZERO : req.getStudyHours();
+        BigDecimal oldStudyHours = old.getStudyHours() == null ? BigDecimal.ZERO : old.getStudyHours();
+        return reqStudyHours.compareTo(oldStudyHours) != 0;
     }
 
     /**

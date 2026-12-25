@@ -4,9 +4,12 @@
 /* eslint-disable */
 export type SignUpQueryRequest = {
   activityId?: string;
+  categoryId?: string;
   current?: number;
   keyword?: string;
   pageSize?: number;
+  schoolYear?: string;
+  semester?: string;
   sortField?: string;
   sortOrder?: string;
   status?: number;

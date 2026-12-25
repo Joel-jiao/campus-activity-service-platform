@@ -24,8 +24,8 @@
       <view v-if="item.activityDesc" class="desc">{{ item.activityDesc }}</view>
       <view v-if="item.auditRemark" class="row"><text class="k">审核备注</text><text class="v">{{ item.auditRemark }}</text></view>
       <view v-if="item.status === 0" class="btns">
-        <button size="mini" class="btn-primary" @click="onApprove(item)">通过</button>
-        <button size="mini" class="btn-danger" @click="openReject(item)">驳回</button>
+        <wd-button type="primary" size="small" @click="onApprove(item)">通过</wd-button>
+        <wd-button type="error" size="small" @click="openReject(item)">驳回</wd-button>
       </view>
     </view>
 
@@ -33,27 +33,34 @@
       {{ paged.loading.value ? '加载中…' : paged.finished.value ? '没有更多了' : '上拉加载更多' }}
     </view>
 
-    <view v-if="showReject" class="mask" @click="showReject = false">
-      <view class="modal" @click.stop>
+    <wd-popup
+      v-model="showReject"
+      position="center"
+      closable
+      custom-style="width: 86vw; max-width: 520px; background: transparent; overflow: visible;"
+    >
+      <view class="modal">
         <view class="modal-title">驳回活动：{{ rejectTarget?.activityTitle ?? '' }}</view>
-        <textarea
+        <wd-textarea
           v-model="rejectRemark"
-          class="textarea"
-          maxlength="500"
           placeholder="驳回原因（必填，≤500）"
+          :maxlength="500"
+          show-word-limit
         />
         <view class="btns">
-          <button size="mini" @click="showReject = false">取消</button>
-          <button size="mini" class="btn-primary" :disabled="submitting" @click="doReject">确认驳回</button>
+          <wd-button type="info" size="small" @click="showReject = false">取消</wd-button>
+          <wd-button type="primary" size="small" :disabled="submitting" @click="doReject">确认驳回</wd-button>
         </view>
       </view>
-    </view>
+    </wd-popup>
+    <wd-message-box />
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { useMessage } from 'wot-design-uni'
 import type { Activity, ActivityQueryRequest } from '@/api/generated'
 import { auditActivity, listAdminActivityByPage } from '@/api/modules/activity'
 import { listCategory } from '@/api/modules/activityCategory'
@@ -67,6 +74,7 @@ import {activityStatusText, statusClass, stripEmptyParams, withConcurrentRetry, 
 const statusLabels = ['待审核', '已驳回', '全部']
 const STATUS_VALUES: Array<number | undefined> = [0, 4, undefined]
 
+const message = useMessage()
 const ready = ref(false)
 const statusIndex = ref(0)
 const categories = ref<Array<{ id?: string; categoryName?: string }>>([])
@@ -104,7 +112,7 @@ function backToPortal(): void {
   if (pages.length > 1) {
     uni.navigateBack({ delta: 1 })
   } else {
-    uni.reLaunch({ url: '/pages-admin/index/index' })
+    uni.switchTab({ url: '/pages/mine/index' })
   }
 }
 
@@ -136,15 +144,17 @@ function onApprove(item: Activity): void {
   if (!item.id) {
     return
   }
-  uni.showModal({
-    title: '审核通过',
-    content: `确定通过活动「${item.activityTitle ?? ''}」吗？`,
-    success: (res) => {
-      if (res.confirm) {
+  message
+    .confirm({
+      title: '审核通过',
+      msg: `确定通过活动「${item.activityTitle ?? ''}」吗？`,
+    })
+    .then((res) => {
+      if (res.action === 'confirm') {
         doApprove(item.id as string)
       }
-    },
-  })
+    })
+    .catch(() => {})
 }
 
 async function doApprove(id: string): Promise<void> {

@@ -1,0 +1,91 @@
+/* 校园活动服务平台 · 设计 Token（苹果风格配色 + 跨端组件库 wot-design-uni 主题映射）
+ * 主题色已定稿为苹果蓝 #0071e3：大面积中性背景 + 单一蓝色强调 + 近黑文本 + 中性灰边框。
+ * 跨端约束：H5 与微信小程序均支持 CSS 变量（wot-design-uni 内部统一读取 var(--wot-*)）。
+ */
+page,
+:root {
+  /* ===== 品牌色（交互蓝是界面中唯一的彩色） ===== */
+  --casp-color-primary: #0071e3;
+  --casp-color-primary-deep: #0066cc;
+  --casp-color-primary-hover: #0077ed;
+  --casp-color-indigo: #0066cc;
+  --casp-color-violet: #0071e3;
+  --casp-gradient-primary: #0071e3;
+
+  /* ===== 功能色（保留语义，不参与装饰） ===== */
+  --casp-color-success: #16a34a;
+  --casp-color-warning: #d97706;
+  --casp-color-error: #dc2626;
+  --casp-color-info: #6e6e73;
+
+  /* ===== 文本层级 ===== */
+  --casp-text-title: #1d1d1f;
+  --casp-text-body: #1d1d1f;
+  --casp-text-secondary: #424245;
+  --casp-text-muted: #6e6e73;
+  --casp-text-placeholder: #6e6e73;
+
+  /* ===== 背景与边框 ===== */
+  --casp-bg-page: #f5f5f7;
+  --casp-bg-card: #ffffff;
+  --casp-bg-hover: #f5f5f7;
+  --casp-border: #e8e8ed;
+  --casp-border-strong: #d2d2d7;
+
+  /* ===== 深色表面层级（预留：暗色卡片/控件分组抬升场景） ===== */
+  --casp-color-bg-dark: #000000;
+  --casp-color-surface-dark-1: #272729;
+  --casp-color-surface-dark-2: #262629;
+  --casp-color-surface-dark-3: #28282b;
+  --casp-color-surface-dark-4: #2a2a2c;
+  --casp-color-link-dark: #2997ff;
+
+  /* ===== 圆角 / 阴影 / 间距 ===== */
+  --casp-radius-sm: 8px;
+  --casp-radius-md: 12px;
+  --casp-radius-lg: 16px;
+  --casp-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.05);
+  --casp-shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.04);
+  --casp-space-1: 4px;
+  --casp-space-2: 8px;
+  --casp-space-3: 12px;
+  --casp-space-4: 16px;
+
+  /* ===== wot-design-uni 主题变量映射 ===== */
+  --wot-color-theme: #0071e3;
+  --wot-color-success: #16a34a;
+  --wot-color-warning: #d97706;
+  --wot-color-danger: #dc2626;
+  --wot-color-info: #6e6e73;
+  --wot-color-bg: #f5f5f7;
+  --wot-color-title: #1d1d1f;
+  --wot-color-content: #1d1d1f;
+  --wot-color-secondary: #6e6e73;
+  --wot-color-aid: #6e6e73;
+  --wot-color-tip: #6e6e73;
+  --wot-color-border: #d2d2d7;
+  --wot-color-border-light: #e8e8ed;
+
+  /* 组件尺寸密度（苹果风格克制留白与紧凑感） */
+  --wot-fs-title: 16px;
+  --wot-fs-content: 14px;
+  --wot-fs-secondary: 13px;
+  --wot-size-side-padding: 16px;
+  --wot-button-small-height: 32px;
+  --wot-button-medium-height: 38px;
+  --wot-button-large-height: 44px;
+  --wot-button-small-radius: 8px;
+  --wot-button-medium-radius: 10px;
+  --wot-button-large-radius: 10px;
+  --wot-button-small-fs: 13px;
+  --wot-input-padding: 12px;
+  --wot-input-inner-height: 28px;
+  --wot-input-bg: #ffffff;
+  --wot-input-border-color: #d2d2d7;
+  --wot-input-cell-border-color: #e8e8ed;
+  --wot-input-placeholder-color: #6e6e73;
+  --wot-input-color: #1d1d1f;
+  --wot-textarea-padding: 12px;
+  --wot-cell-padding: 12px 16px;
+  --wot-popup-radius: 16px;
+}

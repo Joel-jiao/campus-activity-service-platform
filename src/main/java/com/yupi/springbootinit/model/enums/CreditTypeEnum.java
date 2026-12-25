@@ -7,18 +7,22 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 学分/综测类型枚举
+ * 分值/活动属性类型枚举（CORE 专项 D-2 统一口径）
  * <p>
- * 与 student_credit_record.creditType 列注释一致：second_class / comprehensive / volunteer
+ * 与 student_credit_record.creditType、activity.activityAttr 同源：
+ * A/B/C/D 为 ABCD 类综测分（权重 35/30/20/15），STUDY_HOURS 为学时（不计入综测加权总分）。
+ * 旧三值 second_class / comprehensive / volunteer 已废弃，统一拒绝（40000）。
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
  * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
 public enum CreditTypeEnum {
 
-    SECOND_CLASS("第二课堂", "second_class"),
-    COMPREHENSIVE("综测", "comprehensive"),
-    VOLUNTEER("志愿时长", "volunteer");
+    A("A类思想品德素质", "A"),
+    B("B类科学文化素质", "B"),
+    C("C类身体心理素质", "C"),
+    D("D类就业创业能力", "D"),
+    STUDY_HOURS("学时", "STUDY_HOURS");
 
     private final String text;
 
@@ -54,6 +58,13 @@ public enum CreditTypeEnum {
             }
         }
         return null;
+    }
+
+    /**
+     * 是否为 ABCD 类综测分（学时返回 false）
+     */
+    public boolean isScoreType() {
+        return this != STUDY_HOURS;
     }
 
     public String getValue() {

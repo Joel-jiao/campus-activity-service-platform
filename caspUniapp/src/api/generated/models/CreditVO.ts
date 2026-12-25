@@ -12,6 +12,8 @@ export type CreditVO = {
   creditTypeText?: string;
   id?: string;
   remark?: string;
+  schoolYear?: string;
+  semester?: string;
   studentNo?: string;
   updateTime?: string;
   userId?: string;

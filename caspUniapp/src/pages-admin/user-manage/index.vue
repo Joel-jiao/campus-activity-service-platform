@@ -4,18 +4,20 @@
 
     <view v-else class="content casp-grid">
       <view class="filters">
-        <input v-model="filterId" class="kw" placeholder="用户 ID" />
-        <input v-model="filterUserName" class="kw" placeholder="用户名" />
+        <wd-input v-model="filterId" placeholder="用户 ID" clearable />
+        <wd-input v-model="filterUserName" placeholder="用户名" clearable />
       </view>
       <view class="filters">
-        <input v-model="filterStudentNo" class="kw" placeholder="学号" />
-        <picker :range="roleLabels" @change="onRoleChange">
-          <view class="picker">{{ roleLabels[roleIndex] }}</view>
-        </picker>
+        <wd-input v-model="filterStudentNo" placeholder="学号" clearable />
+        <wd-picker
+          :columns="roleLabels"
+          :model-value="roleLabels[roleIndex]"
+          @confirm="onRolePicked"
+        />
       </view>
       <view class="toolbar">
-        <button size="mini" class="btn-primary" @click="onSearch">查询</button>
-        <button size="mini" @click="openAdd">新增用户</button>
+        <wd-button type="primary" size="small" @click="onSearch">查询</wd-button>
+        <wd-button type="info" size="small" @click="openAdd">新增用户</wd-button>
         <text class="muted">共 {{ paged.total.value }} 条</text>
       </view>
 
@@ -34,14 +36,15 @@
         <view class="row"><text class="k">创建时间</text><text class="v">{{ item.createTime ?? '-' }}</text></view>
         <view v-if="isReserved(item.id)" class="reserved">保留账号不可修改</view>
         <view class="btns">
-          <button size="mini" :disabled="isReserved(item.id)" @click="openEdit(item)">编辑</button>
-          <button
-            size="mini"
+          <wd-button type="info" size="small" :disabled="isReserved(item.id)" @click="openEdit(item)">编辑</wd-button>
+          <wd-button
+            type="info"
+            size="small"
             :disabled="isReserved(item.id) || (item.userRole === 'admin')"
             @click="onBan(item)"
-          >{{ isBanned(item) ? '解封' : '封禁' }}</button>
-          <button size="mini" :disabled="isReserved(item.id)" @click="openReset(item)">重置口令</button>
-          <button size="mini" :disabled="isReserved(item.id)" @click="onDelete(item)">删除</button>
+          >{{ isBanned(item) ? '解封' : '封禁' }}</wd-button>
+          <wd-button type="info" size="small" :disabled="isReserved(item.id)" @click="openReset(item)">重置口令</wd-button>
+          <wd-button type="error" size="small" :disabled="isReserved(item.id)" @click="onDelete(item)">删除</wd-button>
         </view>
       </view>
 
@@ -50,44 +53,59 @@
       </view>
     </view>
 
-    <view v-if="showForm" class="mask" @click="showForm = false">
-      <view class="modal" @click.stop>
+    <wd-popup
+      v-model="showForm"
+      position="center"
+      closable
+      custom-style="width: 86vw; max-width: 520px; background: transparent; overflow: visible;"
+    >
+      <view class="modal">
         <view class="modal-title">{{ formMode === 'add' ? '新增用户' : '编辑用户' }}</view>
         <view v-if="formMode === 'add'" class="hint">新增用户初始口令为 12345678</view>
-        <input v-if="formMode === 'add'" v-model="form.userAccount" class="input" placeholder="账号 userAccount（必填）" />
-        <input v-model="form.userName" class="input" placeholder="用户名" />
-        <picker :range="formRoleLabels" @change="onFormRoleChange">
-          <view class="input">角色：{{ formRoleLabels[formRoleIndex] }}</view>
-        </picker>
-        <input v-model="form.studentNo" class="input" placeholder="学号" />
-        <input v-model="form.userCollege" class="input" placeholder="学院" />
-        <input v-model="form.userClass" class="input" placeholder="班级" />
-        <input v-model="form.userPhone" class="input" placeholder="手机号" />
-        <input v-model="form.userAvatar" class="input" placeholder="头像 URL" />
-        <input v-if="formMode === 'edit'" v-model="form.userProfile" class="input" placeholder="个人简介" />
+        <wd-input v-if="formMode === 'add'" v-model="form.userAccount" placeholder="账号 userAccount（必填）" clearable />
+        <wd-input v-model="form.userName" placeholder="用户名" clearable />
+        <wd-picker
+          :columns="formRoleLabels"
+          :model-value="formRoleLabels[formRoleIndex]"
+          label="角色"
+          @confirm="onFormRolePicked"
+        />
+        <wd-input v-model="form.studentNo" placeholder="学号" clearable />
+        <wd-input v-model="form.userCollege" placeholder="学院" clearable />
+        <wd-input v-model="form.userClass" placeholder="班级" clearable />
+        <wd-input v-model="form.userPhone" placeholder="手机号" clearable />
+        <wd-input v-model="form.userAvatar" placeholder="头像 URL" clearable />
+        <wd-input v-if="formMode === 'edit'" v-model="form.userProfile" placeholder="个人简介" clearable />
         <view class="btns">
-          <button size="mini" @click="showForm = false">取消</button>
-          <button size="mini" :disabled="submitting" @click="submitForm">{{ submitting ? '提交中…' : '确定' }}</button>
+          <wd-button type="info" size="small" @click="showForm = false">取消</wd-button>
+          <wd-button type="primary" size="small" :disabled="submitting" @click="submitForm">{{ submitting ? '提交中…' : '确定' }}</wd-button>
         </view>
       </view>
-    </view>
+    </wd-popup>
 
-    <view v-if="showReset" class="mask" @click="showReset = false">
-      <view class="modal" @click.stop>
+    <wd-popup
+      v-model="showReset"
+      position="center"
+      closable
+      custom-style="width: 86vw; max-width: 520px; background: transparent; overflow: visible;"
+    >
+      <view class="modal">
         <view class="modal-title">重置口令：{{ resetTarget?.userName ?? '' }}（{{ resetTarget?.id ?? '' }}）</view>
-        <input v-model="resetPasswordValue" class="input" password placeholder="新口令（≥8 位）" maxlength="64" />
+        <wd-input v-model="resetPasswordValue" show-password placeholder="新口令（≥8 位）" :maxlength="64" clearable />
         <view class="btns">
-          <button size="mini" @click="showReset = false">取消</button>
-          <button size="mini" :disabled="resetting" @click="doReset">{{ resetting ? '提交中…' : '确认重置' }}</button>
+          <wd-button type="info" size="small" @click="showReset = false">取消</wd-button>
+          <wd-button type="primary" size="small" :disabled="resetting" @click="doReset">{{ resetting ? '提交中…' : '确认重置' }}</wd-button>
         </view>
       </view>
-    </view>
+    </wd-popup>
+    <wd-message-box />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { useMessage } from 'wot-design-uni'
 import type { UserQueryRequest, UserVO } from '@/api/generated'
 import {
   addUser,
@@ -108,6 +126,7 @@ const RESERVED_IDS = ['1', '2', '4', '5']
 const roleLabels = ['全部角色', '用户', '管理员', '已封禁']
 const ROLE_VALUES: Array<string | undefined> = [undefined, 'user', 'admin', 'ban']
 
+const message = useMessage()
 const ready = ref(false)
 const filterId = ref('')
 const filterUserName = ref('')
@@ -170,7 +189,7 @@ function backToPortal(): void {
   if (pages.length > 1) {
     uni.navigateBack({ delta: 1 })
   } else {
-    uni.reLaunch({ url: '/pages-admin/index/index' })
+    uni.switchTab({ url: '/pages/mine/index' })
   }
 }
 
@@ -182,8 +201,12 @@ function isBanned(item: UserVO): boolean {
   return item.userRole === 'ban'
 }
 
-function onRoleChange(event: { detail: { value: string | number } }): void {
-  roleIndex.value = Number(event.detail.value)
+function onRolePicked(event: { value?: string | number }): void {
+  const index = roleLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
+  roleIndex.value = index
   onSearch()
 }
 
@@ -232,8 +255,12 @@ function openEdit(item: UserVO): void {
   showForm.value = true
 }
 
-function onFormRoleChange(event: { detail: { value: string | number } }): void {
-  form.userRole = formRoleValues.value[Number(event.detail.value)] ?? 'user'
+function onFormRolePicked(event: { value?: string | number }): void {
+  const index = formRoleLabels.value.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
+  form.userRole = formRoleValues.value[index] ?? 'user'
 }
 
 async function submitForm(): Promise<void> {
@@ -298,17 +325,19 @@ function onBan(item: UserVO): void {
     return
   }
   const banned = isBanned(item)
-  uni.showModal({
-    title: banned ? '解封用户' : '封禁用户',
-    content: banned
-      ? `确定解封用户「${item.userName ?? ''}」吗？`
-      : `确定封禁用户「${item.userName ?? ''}」吗？封禁后其登录态将失效。`,
-    success: (res) => {
-      if (res.confirm) {
+  message
+    .confirm({
+      title: banned ? '解封用户' : '封禁用户',
+      msg: banned
+        ? `确定解封用户「${item.userName ?? ''}」吗？`
+        : `确定封禁用户「${item.userName ?? ''}」吗？封禁后其登录态将失效。`,
+    })
+    .then((res) => {
+      if (res.action === 'confirm') {
         doBan(item.id as string, !banned)
       }
-    },
-  })
+    })
+    .catch(() => {})
 }
 
 async function doBan(id: string, banned: boolean): Promise<void> {
@@ -364,15 +393,17 @@ function onDelete(item: UserVO): void {
     showTip('保留账号不可修改')
     return
   }
-  uni.showModal({
-    title: '删除用户',
-    content: `确定删除用户「${item.userName ?? ''}」吗？`,
-    success: (res) => {
-      if (res.confirm) {
+  message
+    .confirm({
+      title: '删除用户',
+      msg: `确定删除用户「${item.userName ?? ''}」吗？`,
+    })
+    .then((res) => {
+      if (res.action === 'confirm') {
         doDelete(item.id as string)
       }
-    },
-  })
+    })
+    .catch(() => {})
 }
 
 async function doDelete(id: string): Promise<void> {

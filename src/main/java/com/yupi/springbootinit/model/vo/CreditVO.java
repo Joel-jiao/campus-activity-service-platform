@@ -49,14 +49,24 @@ public class CreditVO implements Serializable {
     private BigDecimal credit;
 
     /**
-     * 学分类型值：second_class / comprehensive / volunteer
+     * 分值类型值：A / B / C / D / STUDY_HOURS
      */
     private String creditType;
 
     /**
-     * 学分类型中文文本
+     * 分值类型中文文本（A类思想品德素质 / B类科学文化素质 / C类身体心理素质 / D类就业创业能力 / 学时）
      */
     private String creditTypeText;
+
+    /**
+     * 学年快照（发放时取自活动，YYYY-YYYY）
+     */
+    private String schoolYear;
+
+    /**
+     * 学期快照（发放时取自活动：第一学期/第二学期）
+     */
+    private String semester;
 
     /**
      * 来源活动标题（活动被逻辑删除时为 null，与 R3 报名 VO 同行为）

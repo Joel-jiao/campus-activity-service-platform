@@ -57,7 +57,7 @@ public interface ActivityCategoryService extends IService<ActivityCategory> {
     QueryWrapper<ActivityCategory> getQueryWrapper(CategoryQueryRequest categoryQueryRequest);
 
     /**
-     * 按 id 获取存在的分类，不存在抛 40400（不校验启用状态）
+     * 按 id 获取存在的分类，不存在抛 40000 活动分类不存在（BUS-03，不校验启用状态）
      *
      * @param id 分类 id
      * @return 分类实体

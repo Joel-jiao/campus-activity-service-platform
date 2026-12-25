@@ -3,6 +3,7 @@ package com.yupi.springbootinit.model.vo;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.Date;
 
 /**
@@ -120,6 +121,50 @@ public class SignUpVO implements Serializable {
      * 活动地点（冗余自 activity.location）
      */
     private String activityLocation;
+
+    // region CORE 专项新增字段（我的活动 10 列）
+
+    /**
+     * 发起单位（冗余自 activity.organizerUnit）
+     */
+    private String organizerUnit;
+
+    /**
+     * 活动大类名称（冗余自 activity_category.categoryName）
+     */
+    private String activityMajorName;
+
+    /**
+     * 活动属性/活动类别值（冗余自 activity.activityAttr）
+     */
+    private String activityAttr;
+
+    /**
+     * 活动属性/活动类别中文名（CreditTypeEnum）
+     */
+    private String activityAttrText;
+
+    /**
+     * 活动积分/学分（冗余自 activity.credit）
+     */
+    private BigDecimal credit;
+
+    /**
+     * 活动学时（冗余自 activity.studyHours）
+     */
+    private BigDecimal studyHours;
+
+    /**
+     * 发起者电话（冗余自 activity.organizerPhone）
+     */
+    private String organizerPhone;
+
+    /**
+     * 本人是否完成活动：报名状态 status=3（已签到）→ true，其余 false
+     */
+    private Boolean completed;
+
+    // endregion
 
     private static final long serialVersionUID = 1L;
 }

@@ -47,7 +47,7 @@ public class CreditExcelVO implements Serializable {
     private BigDecimal credit;
 
     /**
-     * 类型（中文）
+     * 类型（中文：A类思想品德素质 / B类科学文化素质 / C类身体心理素质 / D类就业创业能力 / 学时）
      */
     @ExcelProperty(value = "类型", index = 4)
     private String creditTypeText;

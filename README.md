@@ -34,7 +34,9 @@ java -jar target/springboot-init-0.0.1-SNAPSHOT.jar
 
 > SEC-08 本地安全口径：`application.yml` 不再包含数据库口令默认值（`CASP_DB_PASSWORD` 空默认）；未注入时应用虽可启动（Hikari 懒连接），但数据库请求会因 `Access denied` 返回 `50000`。本地 dev/test 等非 prod 配置仅允许连接本机数据库（`localhost`/`127.0.0.1`/`::1`，由 `NonProdDataSourceGuard` 启动期校验），禁止误连生产库；SQL 明文日志默认关闭（`NoLoggingImpl`），调试时请本地临时覆盖，禁止提交 SQL 日志配置。环境变量值不要写入仓库、日志或证据文件。
 
-生产环境凭据均通过环境变量注入（数据库、Redis、COS、签到码密钥、Knife4j、微信小程序等），缺失时启动 fail-fast，详见 `target/fx-http/F6-release-checklist.md` 与 `plan.md`。
+> SEC-10 手机号落库加密：`user.userPhone` 落库为 AES-256-GCM 密文（格式 `v1:` + Base64(12B IV ‖ 密文 ‖ 16B tag)，11 位手机号密文 55 字符），列宽经单独 DDL 评审扩为 `varchar(128)`（增量补丁 `sql/patch_20261224_user_phone_encrypt.sql`，回滚 `sql/rollback_20261224_user_phone_encrypt.sql`；执行前必须先 mysqldump 备份，禁止执行 `sql/create_table.sql`）。生产必须注入 `CASP_PHONE_KEY`（Base64 编码 32 字节密钥，缺省/占位符/非法格式启动期 fail-fast）；密钥轮换期额外注入 `CASP_PHONE_KEY_OLD` 用于解密旧密文，新写入始终使用当前 `key`。存量明文回填/轮换/回滚通过启动参数 `--casp.phone-crypto.migration-mode=encrypt|rotate|decrypt`（默认 `none` 不执行）完成；发布顺序：备份 → 执行扩列补丁 → 注入密钥 → 部署新包 → `encrypt` 回填 → 校验无明文；回滚顺序：`decrypt` 回填明文 → 部署旧包 → 按需执行收窄列回滚补丁。本地 dev 未注入时回落仅限本地开发的默认密钥，生产由守卫拒绝无密钥启动；密钥、密文与手机号不写入日志/证据。
+
+生产环境凭据均通过环境变量注入（数据库、Redis、COS、签到码密钥、Knife4j、微信小程序、手机号加密密钥 `CASP_PHONE_KEY`/`CASP_PHONE_KEY_OLD` 等），缺失时启动 fail-fast，详见 `target/fx-http/F6-release-checklist.md` 与 `plan.md`。
 
 > 本地 Redis 只在仓库目录之外启动（例如工作目录 `C:\Users\joel\redis\bin`），并关闭 RDB 快照（`save ""`）；禁止在仓库根目录启动 Redis，避免 `dump.rdb` 落入版本库（SEC-03）。
 
@@ -50,6 +52,18 @@ npm run build:mp-weixin
 npm run gen:api         # 由后端 /api/v2/api-docs 重新生成接口类型
 ```
 
+## 多实例部署与定时任务（BUS-04）
+
+- **默认单实例部署**：`ActivityStatusJob`（活动状态流转，每分钟）与 `SignUpAbsentJob`（爽约流转并回补名额，每 5 分钟）随应用启动；单实例下无需额外配置。
+- **多实例部署**：
+  - 定时任务通过 Redis 分布式锁互斥：`casp:job:lock:activity-status`（TTL 120s）与 `casp:job:lock:signup-absent`（TTL 280s），使用 `SET NX EX` 抢锁、Lua 比对持有者 token 后释放；未抢到锁的实例跳过本轮。
+  - Redis 不可用或抢锁异常时任务 **fail-safe 跳过本轮并记录 error 日志**（优先避免多实例重复执行），需为 Redis 配置高可用与告警；业务侧条件 UPDATE / CAS 幂等仍是核心一致性兜底。
+  - 登录 token、登录失败限流、`/user/get/vo` 频控、微信会话缓存均存放在 Redis，应用无本地内存态，会话/鉴权可直接多实例部署。
+- **报名唯一键 `(activityId,userId,deleteTime)` 运维规则（TD-20）**：
+  - 取消后重报必须走业务接口 `POST /api/activitySignUp/add`（应用复用原行、不写 `deleteTime`），禁止手工 INSERT 新行或改 `deleteTime` 伪造重报。
+  - 重复历史行/异常活跃重复的清理仅使用受控脚本 [sql/bus04_unique_key_cleanup.sql](sql/bus04_unique_key_cleanup.sql)：只读预览 + 逐行错秒的单条 UPDATE 建议；执行前必须先 `mysqldump` 备份到独立目录；禁止整文件执行、禁止批量统一赋相同 `deleteTime`、禁止 DDL 与物理删除。
+  - 唯一键定义本身的 DDL 优化（生成列/条件唯一索引）需另走 DDL 评审专项，不在该脚本范围。
+
 ## 文档
 
 - 总体方案与进度看板：[plan.md](plan.md)
@@ -59,6 +73,6 @@ npm run gen:api         # 由后端 /api/v2/api-docs 重新生成接口类型
 
 ## 项目约束
 
-- 零 DDL：表结构以 `sql/create_table.sql` 与真实库为准，禁止在共享/生产库执行建表脚本。
+- 零 DDL：表结构默认以 `sql/create_table.sql` 与真实库为准，禁止在共享/生产库执行建表脚本；SEC-10 的 `sql/patch_20261224_user_phone_encrypt.sql` 为经单独评审的增量扩列补丁（含回滚脚本与备份前置），其余改动仍需另立评审。
 - 零物理删除：数据清理只走逻辑删除（`deleteTime`）。
 - 凭据不入库：密钥、token、口令只通过环境变量注入，不写入仓库、日志或证据文件。

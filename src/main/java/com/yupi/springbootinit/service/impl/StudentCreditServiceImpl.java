@@ -9,6 +9,8 @@ import com.yupi.springbootinit.constant.ActivityConstant;
 import com.yupi.springbootinit.exception.ThrowUtils;
 import com.yupi.springbootinit.mapper.ActivityMapper;
 import com.yupi.springbootinit.mapper.StudentCreditRecordMapper;
+import com.yupi.springbootinit.model.dto.credit.ActivityScoreQueryRequest;
+import com.yupi.springbootinit.model.dto.credit.ComprehensiveQueryRequest;
 import com.yupi.springbootinit.model.dto.credit.CreditGrantRequest;
 import com.yupi.springbootinit.model.dto.credit.CreditQueryRequest;
 import com.yupi.springbootinit.model.entity.Activity;
@@ -18,6 +20,8 @@ import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.enums.CreditTypeEnum;
 import com.yupi.springbootinit.model.enums.NotifyTypeEnum;
 import com.yupi.springbootinit.model.enums.SignUpStatusEnum;
+import com.yupi.springbootinit.model.vo.ActivityScoreVO;
+import com.yupi.springbootinit.model.vo.ComprehensiveScoreVO;
 import com.yupi.springbootinit.model.vo.CreditGrantResultVO;
 import com.yupi.springbootinit.model.vo.CreditSummaryVO;
 import com.yupi.springbootinit.model.vo.CreditTypeSummaryVO;
@@ -38,6 +42,7 @@ import javax.annotation.Resource;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
@@ -58,8 +63,11 @@ import java.util.stream.Collectors;
  *    背景是可空 deleteTime 唯一键对活跃行（deleteTime=NULL）不去重（TD-19）；
  * 3. 候选严格取 activity_sign_up.status=3（已签到），按 userId 去重；
  * 4. 我的分页强制覆盖 userId；管理端/导出 pageSize≤20、导出 10000 上限错误前置；
- * 5. 汇总固定三类型补零，单表 GROUP BY，VO 装配批量 IN 防 N+1；
- * 6. 不接入通知（D-9 归 R6），不新增 Job，不修改名额。
+ * 5. 汇总固定 5 类型（A/B/C/D/STUDY_HOURS）补零，单表 GROUP BY，VO 装配批量 IN 防 N+1；
+ * 6. 不新增 Job，不修改名额。
+ * <p>
+ * CORE 专项（D-2/D-3/D-10）：creditType 统一为 A/B/C/D/STUDY_HOURS；grant 以活动 activityAttr 为准，
+ * 请求 creditType 可空且非空须一致，记录写入活动学年/学期快照；新增综测成绩统计与活动分数统计两个本人分页。
  * <p>
  * R6 变更（T5.4 / D-2⑥ 批准反转 R5 D-9）：grantCredit 在每条 record 真正 save 成功的分支收集
  * userId，返回前经 {@link NotificationService#sendBatchAfterCommit} 群发「学分发放通知」；
@@ -94,6 +102,22 @@ public class StudentCreditServiceImpl
     private static final Set<String> SORT_FIELD_WHITELIST = new HashSet<>(java.util.Arrays.asList(
             "acquireTime", "createTime", "credit", "id"));
 
+    /**
+     * CORE D-8 综测成绩权重：A 35% / B 30% / C 20% / D 15%
+     */
+    private static final BigDecimal WEIGHT_A = new BigDecimal("0.35");
+    private static final BigDecimal WEIGHT_B = new BigDecimal("0.30");
+    private static final BigDecimal WEIGHT_C = new BigDecimal("0.20");
+    private static final BigDecimal WEIGHT_D = new BigDecimal("0.15");
+
+    /**
+     * ABCD 类综测分类型值（活动分数统计/综测统计仅统计这 4 类，学时排除）
+     */
+    private static final List<String> SCORE_CREDIT_TYPES = Arrays.stream(CreditTypeEnum.values())
+            .filter(CreditTypeEnum::isScoreType)
+            .map(CreditTypeEnum::getValue)
+            .collect(Collectors.toList());
+
     @Resource
     private StudentCreditRecordMapper studentCreditRecordMapper;
 
@@ -126,10 +150,14 @@ public class StudentCreditServiceImpl
         Long activityId = request.getActivityId();
         ThrowUtils.throwIf(activityId == null || activityId <= 0,
                 ErrorCode.PARAMS_ERROR, "活动 id 非法");
-        CreditTypeEnum typeEnum = CreditTypeEnum.getEnumByValue(StringUtils.trimToNull(request.getCreditType()));
-        ThrowUtils.throwIf(typeEnum == null,
-                ErrorCode.PARAMS_ERROR, "学分类型非法，可选值 second_class/comprehensive/volunteer");
-        String creditType = typeEnum.getValue();
+        // CORE D-10：请求 creditType 可空；非空先做枚举合法性校验（旧三值拒绝），再与活动属性比对
+        String requestCreditType = StringUtils.trimToNull(request.getCreditType());
+        CreditTypeEnum requestTypeEnum = null;
+        if (requestCreditType != null) {
+            requestTypeEnum = CreditTypeEnum.getEnumByValue(requestCreditType);
+            ThrowUtils.throwIf(requestTypeEnum == null,
+                    ErrorCode.PARAMS_ERROR, "学分类型非法，可选值 A/B/C/D/STUDY_HOURS");
+        }
         String remark = StringUtils.trimToNull(request.getRemark());
         ThrowUtils.throwIf(remark != null && remark.length() > REMARK_MAX_LENGTH,
                 ErrorCode.PARAMS_ERROR, "备注最长 512 个字符");
@@ -154,6 +182,16 @@ public class StudentCreditServiceImpl
                 || loginUser.getId().equals(lockedActivity.getOrganizerId());
         ThrowUtils.throwIf(!privileged,
                 ErrorCode.NOT_OWNER_ERROR, "无权为该活动发放学分");
+
+        // 4.1 CORE D-10：分值类型以活动 activityAttr 为准；请求非空时必须一致
+        CreditTypeEnum typeEnum = CreditTypeEnum.getEnumByValue(lockedActivity.getActivityAttr());
+        ThrowUtils.throwIf(typeEnum == null,
+                ErrorCode.PARAMS_ERROR, "活动未设置有效的活动属性（A/B/C/D/STUDY_HOURS），无法发放");
+        if (requestTypeEnum != null) {
+            ThrowUtils.throwIf(requestTypeEnum != typeEnum,
+                    ErrorCode.PARAMS_ERROR, "分值类型与活动属性不一致");
+        }
+        String creditType = typeEnum.getValue();
 
         // 5. 候选集：严格 status=3（已签到）；按 userId 去重（同一人多条 3 行只发一次）
         List<ActivitySignUp> checkedInList = activitySignUpService.list(new QueryWrapper<ActivitySignUp>()
@@ -187,13 +225,14 @@ public class StudentCreditServiceImpl
                     .collect(Collectors.toMap(User::getId, user -> user, (a, b) -> a));
         }
 
-        // 学分值：覆盖值优先（统一两位小数），否则取锁内活动 credit（NOT NULL，极端 null 以 0 兜底）
+        // 学分值：覆盖值优先（统一两位小数）；否则 ABCD 取活动 credit、STUDY_HOURS 取活动 studyHours
         BigDecimal creditValue;
         if (overrideCredit != null) {
             creditValue = overrideCredit.setScale(2, RoundingMode.HALF_UP);
         } else {
-            BigDecimal activityCredit = lockedActivity.getCredit();
-            creditValue = (activityCredit == null ? BigDecimal.ZERO : activityCredit)
+            BigDecimal activityValue = typeEnum == CreditTypeEnum.STUDY_HOURS
+                    ? lockedActivity.getStudyHours() : lockedActivity.getCredit();
+            creditValue = (activityValue == null ? BigDecimal.ZERO : activityValue)
                     .setScale(2, RoundingMode.HALF_UP);
         }
         Date acquireTime = new Date();
@@ -213,6 +252,9 @@ public class StudentCreditServiceImpl
             record.setUserId(userId);
             record.setActivityId(activityId);
             record.setCreditType(creditType);
+            // CORE D-3：发放时把活动学年/学期快照写入记录
+            record.setSchoolYear(lockedActivity.getSchoolYear());
+            record.setSemester(lockedActivity.getSemester());
             record.setCredit(creditValue);
             record.setStudentNo(resolveSnapshot(signUp.getStudentNo(),
                     fallbackUserMap.get(userId) == null ? null : fallbackUserMap.get(userId).getStudentNo()));
@@ -255,10 +297,11 @@ public class StudentCreditServiceImpl
                         ? creditActivity.getActivityTitle() : "活动#" + activityId;
                 BigDecimal totalGranted = creditValue.multiply(BigDecimal.valueOf(successCount))
                         .setScale(2, RoundingMode.HALF_UP);
+                String unit = typeEnum == CreditTypeEnum.STUDY_HOURS ? "学时" : "分";
                 final String creditContent = "你在活动《" + creditActivityTitle + "》中的「"
-                        + typeEnum.getText() + "」学分已发放，每人到账 " + creditValue.toPlainString()
-                        + " 分；本次共成功发放 " + successCount + " 人，合计 "
-                        + totalGranted.toPlainString() + " 学分。";
+                        + typeEnum.getText() + "」已发放，每人到账 " + creditValue.toPlainString()
+                        + " " + unit + "；本次共成功发放 " + successCount + " 人，合计 "
+                        + totalGranted.toPlainString() + " " + unit + "。";
                 notificationService.sendBatchAfterCommit(notifyUserIds, "学分发放通知", creditContent,
                         NotifyTypeEnum.CREDIT.getValue(), "activity", activityId);
             }
@@ -296,7 +339,7 @@ public class StudentCreditServiceImpl
         Map<String, CreditTypeSummaryVO> rowMap = rows.stream()
                 .collect(Collectors.toMap(CreditTypeSummaryVO::getCreditType, item -> item, (a, b) -> a));
 
-        // 固定按枚举顺序补零返回 3 项
+        // 固定按枚举顺序补零返回 5 项（A/B/C/D/STUDY_HOURS）
         List<CreditTypeSummaryVO> typeList = new ArrayList<>();
         BigDecimal totalCredit = BigDecimal.ZERO;
         int totalCount = 0;
@@ -334,6 +377,91 @@ public class StudentCreditServiceImpl
         summary.setTotalCount(totalCount);
         summary.setTypeList(typeList);
         return summary;
+    }
+
+    @Override
+    public Page<ComprehensiveScoreVO> listMyComprehensiveScorePage(ComprehensiveQueryRequest request,
+                                                                    User loginUser) {
+        ThrowUtils.throwIf(loginUser == null || loginUser.getId() == null,
+                ErrorCode.NOT_LOGIN_ERROR, "登录状态已失效，请重新登录");
+        ComprehensiveQueryRequest query = request == null ? new ComprehensiveQueryRequest() : request;
+        validatePageParams(query.getCurrent(), query.getPageSize());
+        String schoolYear = StringUtils.trimToNull(query.getSchoolYear());
+        String semester = StringUtils.trimToNull(query.getSemester());
+        int current = query.getCurrent();
+        int pageSize = query.getPageSize();
+        long total = studentCreditRecordMapper.countComprehensiveGroups(
+                loginUser.getId(), schoolYear, semester);
+        List<ComprehensiveScoreVO> records = Collections.emptyList();
+        if (total > 0) {
+            int offset = (current - 1) * pageSize;
+            records = studentCreditRecordMapper.selectComprehensiveGroups(
+                    loginUser.getId(), schoolYear, semester, offset, pageSize);
+            for (ComprehensiveScoreVO vo : records) {
+                vo.setScoreA(scaleScore(vo.getScoreA()));
+                vo.setScoreB(scaleScore(vo.getScoreB()));
+                vo.setScoreC(scaleScore(vo.getScoreC()));
+                vo.setScoreD(scaleScore(vo.getScoreD()));
+                // 综测成绩 = A×0.35 + B×0.30 + C×0.20 + D×0.15，2 位小数 HALF_UP
+                BigDecimal totalScore = vo.getScoreA().multiply(WEIGHT_A)
+                        .add(vo.getScoreB().multiply(WEIGHT_B))
+                        .add(vo.getScoreC().multiply(WEIGHT_C))
+                        .add(vo.getScoreD().multiply(WEIGHT_D))
+                        .setScale(2, RoundingMode.HALF_UP);
+                vo.setTotalScore(totalScore);
+            }
+        }
+        Page<ComprehensiveScoreVO> voPage = new Page<>(current, pageSize, total);
+        voPage.setRecords(records);
+        return voPage;
+    }
+
+    @Override
+    public Page<ActivityScoreVO> listMyActivityScorePage(ActivityScoreQueryRequest request, User loginUser) {
+        ThrowUtils.throwIf(loginUser == null || loginUser.getId() == null,
+                ErrorCode.NOT_LOGIN_ERROR, "登录状态已失效，请重新登录");
+        ActivityScoreQueryRequest query = request == null ? new ActivityScoreQueryRequest() : request;
+        validatePageParams(query.getCurrent(), query.getPageSize());
+        String schoolYear = StringUtils.trimToNull(query.getSchoolYear());
+        String semester = StringUtils.trimToNull(query.getSemester());
+        QueryWrapper<StudentCreditRecord> queryWrapper = new QueryWrapper<>();
+        // 强制本人 + 仅 ABCD 类综测分（学时排除）
+        queryWrapper.eq("userId", loginUser.getId());
+        queryWrapper.in("creditType", SCORE_CREDIT_TYPES);
+        queryWrapper.eq(schoolYear != null, "schoolYear", schoolYear);
+        queryWrapper.eq(semester != null, "semester", semester);
+        queryWrapper.orderByDesc("acquireTime").orderByDesc("id");
+        Page<StudentCreditRecord> recordPage = this.page(
+                new Page<>(query.getCurrent(), query.getPageSize()), queryWrapper);
+        List<StudentCreditRecord> records = recordPage.getRecords();
+        Set<Long> activityIds = records.stream()
+                .map(StudentCreditRecord::getActivityId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> activityTitleMap = Collections.emptyMap();
+        if (!activityIds.isEmpty()) {
+            activityTitleMap = activityMapper.selectBatchIds(activityIds).stream()
+                    .filter(activity -> activity.getActivityTitle() != null)
+                    .collect(Collectors.toMap(Activity::getId, Activity::getActivityTitle, (a, b) -> a));
+        }
+        final Map<Long, String> finalTitleMap = activityTitleMap;
+        List<ActivityScoreVO> voList = records.stream().map(record -> {
+            ActivityScoreVO vo = new ActivityScoreVO();
+            vo.setId(record.getId());
+            vo.setActivityId(record.getActivityId());
+            vo.setActivityTitle(finalTitleMap.get(record.getActivityId()));
+            vo.setCreditType(record.getCreditType());
+            CreditTypeEnum typeEnum = CreditTypeEnum.getEnumByValue(record.getCreditType());
+            vo.setCreditTypeText(typeEnum == null ? null : typeEnum.getText());
+            vo.setScore(scaleScore(record.getCredit()));
+            vo.setSchoolYear(record.getSchoolYear());
+            vo.setSemester(record.getSemester());
+            return vo;
+        }).collect(Collectors.toList());
+        Page<ActivityScoreVO> voPage = new Page<>(recordPage.getCurrent(), recordPage.getSize(),
+                recordPage.getTotal());
+        voPage.setRecords(voList);
+        return voPage;
     }
 
     // endregion
@@ -450,12 +578,10 @@ public class StudentCreditServiceImpl
      */
     private void validateCreditQuery(CreditQueryRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.PARAMS_ERROR, "请求参数为空");
-        ThrowUtils.throwIf(request.getCurrent() < 1, ErrorCode.PARAMS_ERROR, "当前页号非法");
-        ThrowUtils.throwIf(request.getPageSize() < 1 || request.getPageSize() > PAGE_SIZE_MAX,
-                ErrorCode.PARAMS_ERROR, "分页大小需在 1~20 之间");
+        validatePageParams(request.getCurrent(), request.getPageSize());
         if (StringUtils.isNotBlank(request.getCreditType())) {
-            ThrowUtils.throwIf(CreditTypeEnum.getEnumByValue(request.getCreditType()) == null,
-                    ErrorCode.PARAMS_ERROR, "学分类型非法，可选值 second_class/comprehensive/volunteer");
+            ThrowUtils.throwIf(CreditTypeEnum.getEnumByValue(StringUtils.trimToNull(request.getCreditType())) == null,
+                    ErrorCode.PARAMS_ERROR, "学分类型非法，可选值 A/B/C/D/STUDY_HOURS");
         }
         if (request.getAcquireTimeStart() != null && request.getAcquireTimeEnd() != null
                 && request.getAcquireTimeStart().after(request.getAcquireTimeEnd())) {
@@ -470,6 +596,22 @@ public class StudentCreditServiceImpl
     private static String resolveSnapshot(String signUpValue, String userFallback) {
         String trimmed = StringUtils.trimToNull(signUpValue);
         return trimmed != null ? trimmed : StringUtils.trimToNull(userFallback);
+    }
+
+    /**
+     * CORE 新增统计端点分页参数校验：current≥1，1≤pageSize≤20
+     */
+    private static void validatePageParams(int current, int pageSize) {
+        ThrowUtils.throwIf(current < 1, ErrorCode.PARAMS_ERROR, "当前页号非法");
+        ThrowUtils.throwIf(pageSize < 1 || pageSize > PAGE_SIZE_MAX,
+                ErrorCode.PARAMS_ERROR, "分页大小需在 1~20 之间");
+    }
+
+    /**
+     * 分值统一两位小数（null 以 0.00 兜底，HALF_UP）
+     */
+    private static BigDecimal scaleScore(BigDecimal value) {
+        return (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP);
     }
 
     /**

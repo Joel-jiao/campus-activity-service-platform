@@ -1,5 +1,6 @@
 package com.yupi.springbootinit.job;
 
+import com.yupi.springbootinit.cache.ScheduledJobLockManager;
 import com.yupi.springbootinit.service.ActivityService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,7 +18,9 @@ import java.util.List;
  * <p>
  * 流转使用带 status 期望值的条件 UPDATE，天然幂等；单条失败仅告警并继续，
  * Job 方法不加事务（每条独立提交，避免一条失败回滚整批）。
- * 单实例阶段不引入分布式锁，多实例锁在 R9 评估（R2 风险表登记）。
+ * 多实例部署（BUS-04 / TD-19）：入口通过 {@link ScheduledJobLockManager} 获取 Redis 分布式锁
+ * （casp:job:lock:activity-status，TTL 120s），未获取到锁或 Redis 异常时跳过本轮，
+ * 条件 UPDATE 幂等仍是核心一致性兜底。
  *
  * @author campus-activity
  */
@@ -30,8 +33,21 @@ public class ActivityStatusJob {
      */
     private static final int BATCH_LIMIT = 200;
 
+    /**
+     * 分布式任务锁名称
+     */
+    private static final String LOCK_NAME = "activity-status";
+
+    /**
+     * 分布式任务锁过期时间（秒），覆盖 200 条批量扫描预期耗时；异常崩溃由 TTL 自动释放
+     */
+    private static final long LOCK_TTL_SECONDS = 120L;
+
     @Resource
     private ActivityService activityService;
+
+    @Resource
+    private ScheduledJobLockManager scheduledJobLockManager;
 
     /**
      * 扫描并推进活动状态。
@@ -41,6 +57,14 @@ public class ActivityStatusJob {
      */
     @Scheduled(cron = "${casp.activity.status-job-cron:0 * * * * *}")
     public void scanAndTransfer() {
+        // 多实例互斥（BUS-04）：持有锁的实例执行，其余实例本轮跳过
+        scheduledJobLockManager.runWithLock(LOCK_NAME, LOCK_TTL_SECONDS, this::doScanAndTransfer);
+    }
+
+    /**
+     * 实际扫描与流转执行体（在分布式锁内执行）
+     */
+    private void doScanAndTransfer() {
         // 段一：已通过 → 进行中
         try {
             List<Long> dueStartIds = activityService.listDueStartIds(BATCH_LIMIT);

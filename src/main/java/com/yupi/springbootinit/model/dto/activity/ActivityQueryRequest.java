@@ -46,5 +46,21 @@ public class ActivityQueryRequest extends PageRequest implements Serializable {
      */
     private Date startTimeEnd;
 
+    /**
+     * 活动学年（可选精确过滤，YYYY-YYYY）
+     */
+    private String schoolYear;
+
+    /**
+     * 活动学期（可选精确过滤：第一学期/第二学期）
+     */
+    private String semester;
+
+    /**
+     * 报名场景筛选（可选，仅公开列表生效）：PREVIEW-活动预告（未开始报名）/ OPEN-可参加活动（报名窗口内且有余位）；
+     * 缺省不传保持旧行为（仅 status=1）
+     */
+    private String signUpState;
+
     private static final long serialVersionUID = 1L;
 }

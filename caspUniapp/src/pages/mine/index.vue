@@ -7,49 +7,62 @@
       <view class="row"><text class="k">userRole</text><text class="v">{{ profile?.userRole ?? '-' }}</text></view>
       <view class="row"><text class="k">studentNo</text><text class="v">{{ profile?.studentNo ?? '-' }}</text></view>
     </view>
+
+    <view class="menu">
+      <view v-for="item in menus" :key="item.url" class="menu-item" @click="go(item.url)">
+        <text class="menu-name">{{ item.name }}</text>
+        <text class="menu-desc">{{ item.desc }}</text>
+      </view>
+    </view>
+
     <view class="btns">
-      <button size="mini" @click="onRefresh">刷新用户信息</button>
-      <button size="mini" @click="onChooseAvatar">上传头像</button>
-      <button size="mini" @click="goCredit">我的学分</button>
-      <button size="mini" @click="goFeedback">我的评价</button>
-      <button size="mini" class="btn-primary" @click="goAdmin">{{ adminLabel }}</button>
-      <button size="mini" @click="onLogout">登出</button>
+      <wd-button size="medium" type="info" @click="goCredit">我的学分</wd-button>
+      <wd-button size="medium" type="info" @click="goFeedback">我的评价</wd-button>
+      <wd-button size="medium" type="info" @click="onLogout">登出</wd-button>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { getLoginUser, userLogout } from '@/api/modules/user'
+import { userLogout } from '@/api/modules/user'
 import { logout as wxLogout } from '@/api/modules/wx'
-import { uploadFile } from '@/api/modules/file'
 import { tokenStore } from '@/api/token'
 import { useUserStore } from '@/stores/user'
 import { requireLogin, handleAuthError } from '@/utils/auth'
-import { errorToast, successToast } from '@/utils/notify'
-
-/** 头像上传约束（与后端 FileUploadBizEnum/校验对齐）：biz=user_avatar，≤1MB，后缀白名单（不含 svg） */
-const AVATAR_MAX_BYTES = 1024 * 1024
-const AVATAR_EXTS = ['jpeg', 'jpg', 'png', 'webp']
+import { successToast } from '@/utils/notify'
 
 const store = useUserStore()
 const profile = computed(() => store.state.profile)
-const adminLabel = computed(() => (store.state.role === 'admin' ? '管理工作台' : '发起人工作台'))
+const isAdmin = computed(() => store.state.role === 'admin')
+
+interface MenuItem {
+  name: string
+  desc: string
+  url: string
+}
+
+const ADMIN_MENUS: MenuItem[] = [
+  { name: '数据看板', desc: '总览指标与活动趋势', url: '/pages-admin/dashboard/index' },
+  { name: '活动管理', desc: '活动增删改查/统计/重算', url: '/pages-admin/activity-manage/index' },
+  { name: '活动审核', desc: '待审核活动通过与驳回', url: '/pages-admin/activity-audit/index' },
+  { name: '分类管理', desc: '活动分类新增/编辑/删除', url: '/pages-admin/category-manage/index' },
+  { name: '学分管理', desc: '学分发放/记录/导出', url: '/pages-admin/credit-manage/index' },
+  { name: '通知群发', desc: '按用户批量发送通知', url: '/pages-admin/notification-send/index' },
+  { name: '审计日志', desc: '操作日志多条件筛选', url: '/pages-admin/operation-log/index' },
+  { name: '用户管理', desc: '用户新增/编辑/封禁/重置口令', url: '/pages-admin/user-manage/index' },
+]
+
+const USER_MENUS: MenuItem[] = [
+  { name: '我发起的活动', desc: '活动新增/编辑/名单/签到/学分', url: '/pages-admin/activity-manage/index' },
+]
+
+const menus = computed<MenuItem[]>(() => (isAdmin.value ? ADMIN_MENUS : USER_MENUS))
 
 requireLogin()
 
-/** F4 管理台入口（登录可见；admin 显示管理工作台，普通用户显示发起人工作台） */
-function goAdmin(): void {
-  uni.navigateTo({ url: '/pages-admin/index/index' })
-}
-
-async function onRefresh(): Promise<void> {
-  try {
-    store.setLogin(await getLoginUser())
-    successToast('已刷新')
-  } catch (err) {
-    handleAuthError(err)
-  }
+function go(url: string): void {
+  uni.navigateTo({ url })
 }
 
 function goCredit(): void {
@@ -58,51 +71,6 @@ function goCredit(): void {
 
 function goFeedback(): void {
   uni.navigateTo({ url: '/pages/feedback/index' })
-}
-
-function onChooseAvatar(): void {
-  if (!requireLogin()) {
-    return
-  }
-  uni.chooseImage({
-    count: 1,
-    success: (res) => {
-      const filePath = res.tempFilePaths?.[0]
-      if (!filePath) {
-        errorToast(new Error('未选择图片'))
-        return
-      }
-      // 前端预校验（D-4）：大小 ≤1MB、后缀白名单；uni types 无 tempFiles 时跳过大小校验
-      const files = (res as unknown as { tempFiles?: Array<{ size?: number; path?: string }> }).tempFiles
-      const size = files?.[0]?.size
-      if (typeof size === 'number' && size > AVATAR_MAX_BYTES) {
-        errorToast(new Error('头像不得超过 1MB'))
-        return
-      }
-      const ext = filePath.split('.').pop()?.toLowerCase() ?? ''
-      if (!AVATAR_EXTS.includes(ext)) {
-        errorToast(new Error(`仅支持 ${AVATAR_EXTS.join('/')} 格式`))
-        return
-      }
-      doUploadAvatar(filePath)
-    },
-    fail: () => {
-      errorToast(new Error('取消选择图片'))
-    },
-  })
-}
-
-async function doUploadAvatar(filePath: string): Promise<void> {
-  try {
-    // COS 未配置时后端返回 50000「上传失败」（G-F3-3 期望证据）；COS 注入后 F6 复验正向
-    const url = await uploadFile(filePath, 'user_avatar')
-    successToast('头像已更新')
-    if (url) {
-      store.setLogin(await getLoginUser())
-    }
-  } catch (err) {
-    handleAuthError(err)
-  }
 }
 
 async function onLogout(): Promise<void> {
@@ -122,4 +90,3 @@ async function onLogout(): Promise<void> {
   }
 }
 </script>
-

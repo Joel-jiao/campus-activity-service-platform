@@ -131,6 +131,81 @@ public class Activity implements Serializable {
     private String auditRemark;
 
     /**
+     * 活动属性/活动类别：A/B/C/D/STUDY_HOURS（CreditTypeEnum）
+     */
+    private String activityAttr;
+
+    /**
+     * 发起者电话（发布活动者联系电话）
+     */
+    private String organizerPhone;
+
+    /**
+     * 发起者学工号
+     */
+    private String organizerStudentNo;
+
+    /**
+     * 发起单位
+     */
+    private String organizerUnit;
+
+    /**
+     * 面向年级
+     */
+    private String targetGrade;
+
+    /**
+     * 面向对象
+     */
+    private String targetObject;
+
+    /**
+     * 是否为社团活动：0-否 1-是
+     */
+    private Integer isClubActivity;
+
+    /**
+     * 活动学年（YYYY-YYYY，相邻年）
+     */
+    private String schoolYear;
+
+    /**
+     * 活动学期：第一学期/第二学期
+     */
+    private String semester;
+
+    /**
+     * 学时（0~99.99，活动属性为 STUDY_HOURS 时须大于 0）
+     */
+    private BigDecimal studyHours;
+
+    /**
+     * 视频链接（http/https）
+     */
+    private String videoLink;
+
+    /**
+     * 面向群体
+     */
+    private String targetGroup;
+
+    /**
+     * 注意事项
+     */
+    private String notes;
+
+    /**
+     * 活动图片URL（多个逗号分隔）
+     */
+    private String activityImages;
+
+    /**
+     * 申请时间（服务端创建活动时写入，只读）
+     */
+    private Date applyTime;
+
+    /**
      * 创建时间
      */
     private Date createTime;

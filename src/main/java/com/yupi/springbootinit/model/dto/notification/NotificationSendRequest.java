@@ -11,8 +11,9 @@ import java.util.List;
  * 服务端口径（R6 D-3）：
  * 1. userIds 必填、元素非 null/正数，去重后数量 1~{@code NOTIFICATION_SEND_MAX_USERS}=200；
  * 2. title 必填非空白（落库时仍由 NotificationService 截断到列长 256）；
- * 3. notifyType 可空（空回落 system），非空必须命中 NotifyTypeEnum（含 R6 新增 checkIn/credit）；
- * 4. userIds 中不存在或已逻辑删除的用户 id 不插入、不报错，实际写入数由响应 data 返回。
+ * 3. content 必填非空白且长度 ≤ 1024，空白或超长由 /send 参数校验拒绝（BUS-03，40000）；
+ * 4. notifyType 可空（空回落 system），非空必须命中 NotifyTypeEnum（含 R6 新增 checkIn/credit）；
+ * 5. userIds 中不存在或已逻辑删除的用户 id 不插入、不报错，实际写入数由响应 data 返回。
  *
  * @author campus-activity
  */
@@ -30,7 +31,7 @@ public class NotificationSendRequest implements Serializable {
     private String title;
 
     /**
-     * 通知正文（可选，最长 1024，超长由统一发送入口截断）
+     * 通知正文（必填非空白，最长 1024；空白或超长由 /send 参数校验拒绝并返回 40000）
      */
     private String content;
 

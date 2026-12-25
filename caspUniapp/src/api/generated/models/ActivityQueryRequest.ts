@@ -8,6 +8,9 @@ export type ActivityQueryRequest = {
   keyword?: string;
   organizerId?: string;
   pageSize?: number;
+  schoolYear?: string;
+  semester?: string;
+  signUpState?: string;
   sortField?: string;
   sortOrder?: string;
   startTimeBegin?: string;

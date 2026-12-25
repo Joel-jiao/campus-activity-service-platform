@@ -25,4 +25,46 @@
         WHERE deleteTime IS NULL
     </select>
 
+    <!-- CORE D-8：综测成绩统计分组（按学年+学期；仅 ABCD，学时排除；显式 deleteTime IS NULL） -->
+    <select id="selectComprehensiveGroups"
+            resultType="com.yupi.springbootinit.model.vo.ComprehensiveScoreVO">
+        SELECT schoolYear AS schoolYear,
+               semester AS semester,
+               CAST(IFNULL(SUM(CASE WHEN creditType = 'A' THEN credit ELSE 0 END), 0) AS DECIMAL(10,2)) AS scoreA,
+               CAST(IFNULL(SUM(CASE WHEN creditType = 'B' THEN credit ELSE 0 END), 0) AS DECIMAL(10,2)) AS scoreB,
+               CAST(IFNULL(SUM(CASE WHEN creditType = 'C' THEN credit ELSE 0 END), 0) AS DECIMAL(10,2)) AS scoreC,
+               CAST(IFNULL(SUM(CASE WHEN creditType = 'D' THEN credit ELSE 0 END), 0) AS DECIMAL(10,2)) AS scoreD
+        FROM student_credit_record
+        WHERE userId = #{userId}
+          AND deleteTime IS NULL
+          AND creditType IN ('A', 'B', 'C', 'D')
+          <if test="schoolYear != null and schoolYear != ''">
+              AND schoolYear = #{schoolYear}
+          </if>
+          <if test="semester != null and semester != ''">
+              AND semester = #{semester}
+          </if>
+        GROUP BY schoolYear, semester
+        ORDER BY schoolYear DESC, semester DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countComprehensiveGroups" resultType="long">
+        SELECT COUNT(*)
+        FROM (
+            SELECT 1
+            FROM student_credit_record
+            WHERE userId = #{userId}
+              AND deleteTime IS NULL
+              AND creditType IN ('A', 'B', 'C', 'D')
+              <if test="schoolYear != null and schoolYear != ''">
+                  AND schoolYear = #{schoolYear}
+              </if>
+              <if test="semester != null and semester != ''">
+                  AND semester = #{semester}
+              </if>
+            GROUP BY schoolYear, semester
+        ) g
+    </select>
+
 </mapper>

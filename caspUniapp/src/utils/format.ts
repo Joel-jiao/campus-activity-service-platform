@@ -109,18 +109,27 @@ export function notifyTypeText(type?: string): string {
   }
 }
 
-/** 学分类型文案 */
+/** 分值/活动属性类型文案（CORE D-2：A/B/C/D 类综测分 + 学时） */
 export function creditTypeText(type?: string): string {
   switch (type) {
-    case 'second_class':
-      return '第二课堂'
-    case 'comprehensive':
-      return '综测'
-    case 'volunteer':
-      return '志愿时长'
+    case 'A':
+      return 'A类思想品德素质'
+    case 'B':
+      return 'B类科学文化素质'
+    case 'C':
+      return 'C类身体心理素质'
+    case 'D':
+      return 'D类就业创业能力'
+    case 'STUDY_HOURS':
+      return '学时'
     default:
       return type || '-'
   }
+}
+
+/** 分值单位：学时为「学时」，其余为「分」 */
+export function creditUnit(type?: string): string {
+  return type === 'STUDY_HOURS' ? '学时' : '分'
 }
 
 /** 审计操作类型文案 */

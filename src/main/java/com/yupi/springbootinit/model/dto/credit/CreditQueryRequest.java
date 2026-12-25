@@ -35,7 +35,7 @@ public class CreditQueryRequest extends PageRequest implements Serializable {
     private Long activityId;
 
     /**
-     * 学分类型（可选精确过滤）：second_class / comprehensive / volunteer，非空必须命中枚举
+     * 分值类型（可选精确过滤）：A / B / C / D / STUDY_HOURS，非空必须命中 CreditTypeEnum
      */
     private String creditType;
 

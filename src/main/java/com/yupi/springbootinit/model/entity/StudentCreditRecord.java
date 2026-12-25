@@ -54,9 +54,19 @@ public class StudentCreditRecord implements Serializable {
     private BigDecimal credit;
 
     /**
-     * 分值类型：second_class-第二课堂 / comprehensive-综测 / volunteer-志愿时长
+     * 分值类型：A-A类思想品德素质 / B-B类科学文化素质 / C-C类身体心理素质 / D-D类就业创业能力 / STUDY_HOURS-学时
      */
     private String creditType;
+
+    /**
+     * 学年快照（发放时取自活动，YYYY-YYYY）
+     */
+    private String schoolYear;
+
+    /**
+     * 学期快照（发放时取自活动：第一学期/第二学期）
+     */
+    private String semester;
 
     /**
      * 获得时间

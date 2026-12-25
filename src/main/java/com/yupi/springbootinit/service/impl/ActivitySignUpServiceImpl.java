@@ -15,12 +15,15 @@ import com.yupi.springbootinit.mapper.ActivitySignUpMapper;
 import com.yupi.springbootinit.model.dto.signup.SignUpAddRequest;
 import com.yupi.springbootinit.model.dto.signup.SignUpQueryRequest;
 import com.yupi.springbootinit.model.entity.Activity;
+import com.yupi.springbootinit.model.entity.ActivityCategory;
 import com.yupi.springbootinit.model.entity.ActivitySignUp;
 import com.yupi.springbootinit.model.entity.User;
+import com.yupi.springbootinit.model.enums.CreditTypeEnum;
 import com.yupi.springbootinit.model.enums.NotifyTypeEnum;
 import com.yupi.springbootinit.model.enums.SignUpStatusEnum;
 import com.yupi.springbootinit.model.vo.SignUpExcelVO;
 import com.yupi.springbootinit.model.vo.SignUpVO;
+import com.yupi.springbootinit.service.ActivityCategoryService;
 import com.yupi.springbootinit.service.ActivitySignUpService;
 import com.yupi.springbootinit.service.NotificationService;
 import com.yupi.springbootinit.service.UserService;
@@ -35,6 +38,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
@@ -106,6 +110,9 @@ public class ActivitySignUpServiceImpl
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private ActivityCategoryService activityCategoryService;
 
     // region 报名
 
@@ -426,11 +433,24 @@ public class ActivitySignUpServiceImpl
                     .collect(Collectors.toMap(Activity::getId, activity -> activity, (a, b) -> a));
         }
         final Map<Long, Activity> activityMap = loadedActivityMap;
+        // CORE D-7：活动大类名称批量装配（一次 IN 查询，禁止 N+1）
+        Set<Long> categoryIds = activityMap.values().stream()
+                .map(Activity::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> loadedCategoryNameMap = Collections.emptyMap();
+        if (!categoryIds.isEmpty() && activityCategoryService != null) {
+            loadedCategoryNameMap = activityCategoryService.listByIds(categoryIds).stream()
+                    .collect(Collectors.toMap(ActivityCategory::getId, ActivityCategory::getCategoryName, (a, b) -> a));
+        }
+        final Map<Long, String> categoryNameMap = loadedCategoryNameMap;
         return signUpList.stream().map(signUp -> {
             SignUpVO vo = new SignUpVO();
             BeanUtils.copyProperties(signUp, vo);
             SignUpStatusEnum statusEnum = SignUpStatusEnum.getEnumByValue(signUp.getStatus());
             vo.setStatusText(statusEnum == null ? null : statusEnum.getText());
+            // CORE D-7：完成状态 = 报名状态 3（已签到）
+            vo.setCompleted(SignUpStatusEnum.CHECKED_IN.getValue().equals(signUp.getStatus()));
             Activity activity = activityMap.get(signUp.getActivityId());
             if (activity != null) {
                 vo.setActivityTitle(activity.getActivityTitle());
@@ -438,6 +458,14 @@ public class ActivitySignUpServiceImpl
                 vo.setActivityStartTime(activity.getStartTime());
                 vo.setActivityEndTime(activity.getEndTime());
                 vo.setActivityLocation(activity.getLocation());
+                vo.setOrganizerUnit(activity.getOrganizerUnit());
+                vo.setActivityMajorName(categoryNameMap.get(activity.getCategoryId()));
+                vo.setActivityAttr(activity.getActivityAttr());
+                CreditTypeEnum attrEnum = CreditTypeEnum.getEnumByValue(activity.getActivityAttr());
+                vo.setActivityAttrText(attrEnum == null ? null : attrEnum.getText());
+                vo.setCredit(activity.getCredit());
+                vo.setStudyHours(activity.getStudyHours());
+                vo.setOrganizerPhone(activity.getOrganizerPhone());
             }
             return vo;
         }).collect(Collectors.toList());
@@ -457,6 +485,27 @@ public class ActivitySignUpServiceImpl
         String keyword = StringUtils.trimToNull(request.getKeyword());
         if (keyword != null) {
             queryWrapper.and(wrapper -> wrapper.like("studentNo", keyword).or().like("userName", keyword));
+        }
+        // CORE D-7：按关联活动筛选（活动大类/学年/学期），子查询显式过滤活动逻辑删除
+        StringBuilder activityFilter = new StringBuilder("activityId IN (SELECT id FROM activity WHERE deleteTime IS NULL");
+        List<Object> activityFilterParams = new ArrayList<>();
+        if (request.getCategoryId() != null) {
+            activityFilter.append(" AND categoryId = {").append(activityFilterParams.size()).append("}");
+            activityFilterParams.add(request.getCategoryId());
+        }
+        String schoolYear = StringUtils.trimToNull(request.getSchoolYear());
+        if (schoolYear != null) {
+            activityFilter.append(" AND schoolYear = {").append(activityFilterParams.size()).append("}");
+            activityFilterParams.add(schoolYear);
+        }
+        String semester = StringUtils.trimToNull(request.getSemester());
+        if (semester != null) {
+            activityFilter.append(" AND semester = {").append(activityFilterParams.size()).append("}");
+            activityFilterParams.add(semester);
+        }
+        if (!activityFilterParams.isEmpty()) {
+            activityFilter.append(")");
+            queryWrapper.apply(activityFilter.toString(), activityFilterParams.toArray());
         }
         String sortField = request.getSortField();
         if (SqlUtils.validSortField(sortField) && SORT_FIELD_WHITELIST.contains(sortField)) {

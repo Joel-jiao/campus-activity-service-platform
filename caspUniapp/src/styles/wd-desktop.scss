@@ -1,0 +1,103 @@
+/* 跨端组件库（wot-design-uni）在 H5 桌面端与通用容器内的密度适配。
+ * 移动端保持组件库默认尺寸；桌面端在既有断点内做 Ant Design 风格的紧凑与对齐。
+ */
+.casp-page .wd-button {
+  font-weight: 600;
+}
+
+/* 页面内按钮组：与既有 .btns / .toolbar 布局衔接 */
+.casp-page .btns .wd-button,
+.casp-page .toolbar .wd-button {
+  flex: 0 0 auto;
+}
+
+/* 筛选区域：组件库输入/选择器铺满所在格 */
+.casp-page .filters .wd-input,
+.casp-page .filters .wd-picker,
+.casp-page .filters .wd-select-picker,
+.casp-page .filters .wd-datetime-picker {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.casp-page .filters .wd-input__inner,
+.casp-page .filters .wd-picker__cell,
+.casp-page .filters .wd-select-picker__cell {
+  min-height: 40px;
+}
+
+/* 表单页面：组件库输入控件与字段容器对齐 */
+.casp-page .field .wd-input,
+.casp-page .field .wd-textarea,
+.casp-page .field .wd-picker,
+.casp-page .field .wd-select-picker,
+.casp-page .field .wd-datetime-picker,
+.casp-page .field .wd-switch {
+  width: 100%;
+  min-width: 0;
+}
+
+.casp-page .field .wd-input__inner,
+.casp-page .field .wd-textarea__inner {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* 弹层内容卡片（wd-popup 内复用 .modal 类） */
+.casp-page .wd-popup .modal {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 20px;
+  background: #fff;
+  border-radius: 16px;
+}
+
+.casp-page .wd-popup .modal-title {
+  margin-bottom: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--casp-text-title);
+}
+
+/* 表格（CaspTable）桌面端字号与单元格呼吸感 */
+.casp-table .wd-table__cell {
+  padding: 0 12px;
+}
+
+.casp-table .wd-table__value {
+  font-size: 13px;
+  color: var(--casp-text-body);
+}
+
+.casp-table .wd-table__content--header .wd-table__value {
+  font-weight: 600;
+  color: var(--casp-text-title);
+}
+
+.casp-table__empty {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--casp-text-muted);
+}
+
+@media (min-width: 768px) {
+  .casp-page .btns .wd-button {
+    min-width: 88px;
+  }
+
+  .casp-page .filters {
+    gap: 10px;
+  }
+
+  .casp-page .wd-table__cell {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .casp-page .btns .wd-button {
+    min-width: 96px;
+  }
+}

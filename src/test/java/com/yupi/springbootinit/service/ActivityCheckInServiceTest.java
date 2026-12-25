@@ -30,20 +30,28 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import javax.annotation.Resource;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * R4 签到服务状态机/门禁/分页/爽约 Job 集成测试（plan §7.3，G5 服务层证据）
  * <p>
- * 七个用例：
+ * 九个用例：
  * 1. qrCheckInNormalAndLate：准时 status=1、超 15 分钟 status=2，快照/IP/报名 CAS 3；
  * 2. codeGuardsAndAdjacentSlotAccepted：过期片/篡改/跨活动码 40317，slot-1 容忍成功；
  * 3. signUpStateGuards：无报名/取消态 40315、已签到 40316；
  * 4. manualInvalidAndReuse：补签 3/4、重复/非法类型/越权、作废回退、同 id 复用；
  * 5. pageAndVOAssembly：过滤/分页上限/排序/VO 装配/越权；
  * 6. absentJobMarking：候选 SQL 的有效签到 NOT EXISTS 与 Job 幂等；
- * 7. inProgressOrRule：status=2 与时间窗 OR 口径、未开始 40311。
+ * 7. inProgressOrRule：status=2 与时间窗 OR 口径、未开始 40311；
+ * 8. concurrentQrCheckInUnifiedRepeatError：BUS-01 扫码签到 6 并发，1 成功 + 5×40316；
+ * 9. concurrentManualCheckInUnifiedRepeatError：BUS-01 管理员补签 6 并发，1 成功 + 5×40316。
  * <p>
  * 夹具活动统一先以合法时间（报名窗 now±1d、活动 start=now+2d）经 addActivity 创建，
  * 再用条件 UPDATE 改写为用例精确时间窗（plan 风险表 DV 口径，不放宽生产校验）。
@@ -76,6 +84,9 @@ class ActivityCheckInServiceTest {
 
     @Resource
     private ActivityCheckInMapper activityCheckInMapper;
+
+    @Resource
+    private ActivityCategoryService activityCategoryService;
 
     private User admin;
 
@@ -434,7 +445,96 @@ class ActivityCheckInServiceTest {
         Assertions.assertEquals(1, activitySignUpService.getById(signUpC).getStatus());
     }
 
+    /**
+     * 8. BUS-01：同用户同码 6 并发扫码签到——恰 1 次成功，其余 5 次全部 40316（不再出现 40315）；
+     * 活跃签到行恒 1、报名 status=3（失败事务回滚无幽灵行）
+     */
+    @Test
+    void concurrentQrCheckInUnifiedRepeatError() throws InterruptedException {
+        long ts = System.currentTimeMillis();
+        Long activityId = createTimedActivity("BUS01-QR", -5, 120);
+        User user = registerStudent(ts, 1);
+        Long signUpId = signUp(activityId, user);
+        String code = currentCode(activityId);
+
+        ConcurrentResult result = runConcurrently(6, () -> doQrCheckIn(activityId, user, code));
+
+        Assertions.assertEquals(1, result.successCount.get(), "并发扫码签到成功数应恰为 1");
+        Assertions.assertEquals(5, result.repeatCount.get(), "其余请求应全部返回 40316（BUS-01）");
+        Assertions.assertTrue(result.otherErrors.isEmpty(),
+                "不应出现 40316 之外的异常：" + result.otherErrors);
+        Assertions.assertEquals(1L, countCheckIns(activityId, user.getId()), "活跃签到行应恒为 1");
+        Assertions.assertEquals(3, activitySignUpService.getById(signUpId).getStatus(), "报名应置为已签到 3");
+    }
+
+    /**
+     * 9. BUS-01：6 并发管理员补签——恰 1 次成功，其余 5 次全部 40316；活跃签到行恒 1、报名 status=3
+     */
+    @Test
+    void concurrentManualCheckInUnifiedRepeatError() throws InterruptedException {
+        long ts = System.currentTimeMillis();
+        Long activityId = createTimedActivity("BUS01-MANUAL", -5, 120);
+        User target = registerStudent(ts, 1);
+        Long signUpId = signUp(activityId, target);
+
+        ConcurrentResult result = runConcurrently(6,
+                () -> manualCheckIn(activityId, target.getId(), CheckInTypeEnum.SUPPLEMENT.getValue(), admin));
+
+        Assertions.assertEquals(1, result.successCount.get(), "并发补签成功数应恰为 1");
+        Assertions.assertEquals(5, result.repeatCount.get(), "其余请求应全部返回 40316（BUS-01）");
+        Assertions.assertTrue(result.otherErrors.isEmpty(),
+                "不应出现 40316 之外的异常：" + result.otherErrors);
+        Assertions.assertEquals(1L, countCheckIns(activityId, target.getId()), "活跃签到行应恒为 1");
+        Assertions.assertEquals(3, activitySignUpService.getById(signUpId).getStatus(), "报名应置为已签到 3");
+    }
+
     // region 辅助
+
+    /**
+     * 并发断言辅助：threadCount 个工作线程同起执行 action，统计成功/40316/其他异常
+     */
+    private ConcurrentResult runConcurrently(int threadCount, org.junit.jupiter.api.function.ThrowingSupplier<Boolean> action)
+            throws InterruptedException {
+        CountDownLatch ready = new CountDownLatch(threadCount);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(threadCount);
+        ExecutorService pool = Executors.newFixedThreadPool(threadCount);
+        ConcurrentResult result = new ConcurrentResult();
+        for (int i = 0; i < threadCount; i++) {
+            pool.submit(() -> {
+                try {
+                    ready.countDown();
+                    start.await();
+                    action.get();
+                    result.successCount.incrementAndGet();
+                } catch (BusinessException e) {
+                    if (e.getCode() == ErrorCode.CHECK_IN_REPEAT_ERROR.getCode()) {
+                        result.repeatCount.incrementAndGet();
+                    } else {
+                        result.otherErrors.add("BusinessException code=" + e.getCode() + " msg=" + e.getMessage());
+                    }
+                } catch (Throwable e) {
+                    result.otherErrors.add(e.getClass().getSimpleName() + ": " + e.getMessage());
+                } finally {
+                    done.countDown();
+                }
+            });
+        }
+        Assertions.assertTrue(ready.await(30, TimeUnit.SECONDS), "所有工作线程应在 30s 内就绪");
+        start.countDown();
+        Assertions.assertTrue(done.await(120, TimeUnit.SECONDS), "并发请求应在 120s 内全部结束");
+        pool.shutdownNow();
+        return result;
+    }
+
+    /**
+     * 并发结果统计容器（BUS-01 断言用）
+     */
+    private static class ConcurrentResult {
+        private final AtomicInteger successCount = new AtomicInteger();
+        private final AtomicInteger repeatCount = new AtomicInteger();
+        private final List<String> otherErrors = Collections.synchronizedList(new ArrayList<>());
+    }
 
     /**
      * 管理员建活动并把活动起止时间条件更新为相对当前的精确偏移（分钟）。
@@ -444,10 +544,22 @@ class ActivityCheckInServiceTest {
         Date now = new Date();
         ActivityAddRequest request = new ActivityAddRequest();
         request.setActivityTitle("R4-SVC-" + tag + "-" + System.currentTimeMillis());
-        request.setCategoryId(1L);
+        request.setActivityDesc("CORE 夹具活动介绍");
+        request.setCategoryId(activityCategoryService.listCategoryVO().get(0).getId());
         request.setLocation("R4测试地点-" + tag);
         request.setMaxParticipants(100);
         request.setNeedAudit(0);
+        request.setActivityAttr("A");
+        request.setOrganizerPhone("13800000001");
+        request.setOrganizerStudentNo("CORE-CHK-001");
+        request.setOrganizerUnit("测试学院");
+        request.setTargetGrade("2026级");
+        request.setTargetObject("全体学生");
+        request.setTargetGroup("在校学生");
+        request.setIsClubActivity(0);
+        request.setSchoolYear("2026-2027");
+        request.setSemester("第一学期");
+        request.setStudyHours(new java.math.BigDecimal("0.00"));
         request.setSignUpStartTime(new Date(now.getTime() - 24L * 3600_000L));
         request.setSignUpEndTime(new Date(now.getTime() + 24L * 3600_000L));
         request.setStartTime(new Date(now.getTime() + 48L * 3600_000L));

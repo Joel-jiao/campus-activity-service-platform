@@ -77,6 +77,9 @@ class ActivityFeedbackServiceTest {
     @Resource
     private JdbcTemplate jdbcTemplate;
 
+    @Resource
+    private ActivityCategoryService activityCategoryService;
+
     private final List<Long> createdActivityIds = Collections.synchronizedList(new ArrayList<>());
 
     private final List<Long> createdUserIds = Collections.synchronizedList(new ArrayList<>());
@@ -619,11 +622,23 @@ class ActivityFeedbackServiceTest {
         long now = System.currentTimeMillis();
         ActivityAddRequest addRequest = new ActivityAddRequest();
         addRequest.setActivityTitle(PREFIX + tag + "-" + SEQ.incrementAndGet());
-        addRequest.setCategoryId(1L);
+        addRequest.setActivityDesc("CORE 夹具活动介绍");
+        addRequest.setCategoryId(activityCategoryService.listCategoryVO().get(0).getId());
         addRequest.setLocation("R6-UT 场地");
         addRequest.setMaxParticipants(100);
         addRequest.setNeedAudit(0);
         addRequest.setCredit(new BigDecimal("1.0"));
+        addRequest.setActivityAttr("A");
+        addRequest.setOrganizerPhone("13800000001");
+        addRequest.setOrganizerStudentNo("CORE-FB-001");
+        addRequest.setOrganizerUnit("测试学院");
+        addRequest.setTargetGrade("2026级");
+        addRequest.setTargetObject("全体学生");
+        addRequest.setTargetGroup("在校学生");
+        addRequest.setIsClubActivity(0);
+        addRequest.setSchoolYear("2026-2027");
+        addRequest.setSemester("第一学期");
+        addRequest.setStudyHours(new BigDecimal("0.00"));
         addRequest.setSignUpStartTime(new Date(now - 86_400_000L));
         addRequest.setSignUpEndTime(new Date(now + 86_400_000L));
         addRequest.setStartTime(new Date(now + 48L * 3_600_000L));

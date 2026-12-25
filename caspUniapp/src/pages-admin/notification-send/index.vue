@@ -5,11 +5,11 @@
     <view v-else class="form">
       <view class="field">
         <text class="label">接收人用户 ID *</text>
-        <textarea
+        <wd-textarea
           v-model="recipientsText"
-          class="textarea"
-          maxlength="4000"
+          :maxlength="4000"
           placeholder="多个用户 ID 用逗号/空格/换行分隔（去重后 1~200 个，仅纯数字）"
+          show-word-limit
         />
         <view class="hint">
           去重后人数：{{ parsed.list.length }}
@@ -18,34 +18,38 @@
       </view>
       <view class="field">
         <text class="label">通知标题 *</text>
-        <input v-model="title" class="input" maxlength="256" placeholder="标题（必填，≤256）" />
+        <wd-input v-model="title" :maxlength="256" placeholder="标题（必填，≤256）" clearable />
       </view>
       <view class="field">
         <text class="label">通知内容 *</text>
-        <textarea v-model="content" class="textarea" maxlength="1024" placeholder="内容（必填，≤1024）" />
+        <wd-textarea v-model="content" :maxlength="1024" placeholder="内容（必填，≤1024）" show-word-limit />
       </view>
       <view class="field">
         <text class="label">通知类型</text>
-        <picker :range="notifyTypeLabels" @change="onTypeChange">
-          <view class="input">{{ notifyTypeLabels[notifyTypeIndex] }}</view>
-        </picker>
+        <wd-picker
+          :columns="notifyTypeLabels"
+          :model-value="notifyTypeLabels[notifyTypeIndex]"
+          @confirm="onTypePicked"
+        />
       </view>
       <view class="field">
         <text class="label">业务类型</text>
-        <input v-model="bizType" class="input" maxlength="64" placeholder="可选，如 activity" />
+        <wd-input v-model="bizType" :maxlength="64" placeholder="可选，如 activity" clearable />
       </view>
       <view class="field">
         <text class="label">业务 ID</text>
-        <input v-model="bizId" class="input" placeholder="可选，关联业务 ID" />
+        <wd-input v-model="bizId" placeholder="可选，关联业务 ID" clearable />
       </view>
-      <button class="btn-primary" :disabled="submitting" @click="onSubmit">{{ submitting ? '发送中…' : '发送通知' }}</button>
+      <wd-button type="primary" size="large" block :disabled="submitting" @click="onSubmit">{{ submitting ? '发送中…' : '发送通知' }}</wd-button>
     </view>
+    <wd-message-box />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import { useMessage } from 'wot-design-uni'
 import { sendNotifications } from '@/api/modules/notification'
 import { useUserStore } from '@/stores/user'
 import { handleAuthError, requireLogin, requireRole } from '@/utils/auth'
@@ -55,6 +59,7 @@ import {withConcurrentRetry, showTip} from '@/utils/format'
 const notifyTypeLabels = ['系统通知', '活动通知', '审核通知', '报名通知', '签到通知', '学分通知']
 const NOTIFY_TYPE_VALUES = ['system', 'activity', 'audit', 'signUp', 'checkIn', 'credit']
 
+const message = useMessage()
 const ready = ref(false)
 const recipientsText = ref('')
 const title = ref('')
@@ -94,12 +99,16 @@ function backToPortal(): void {
   if (pages.length > 1) {
     uni.navigateBack({ delta: 1 })
   } else {
-    uni.reLaunch({ url: '/pages-admin/index/index' })
+    uni.switchTab({ url: '/pages/mine/index' })
   }
 }
 
-function onTypeChange(event: { detail: { value: string | number } }): void {
-  notifyTypeIndex.value = Number(event.detail.value)
+function onTypePicked(event: { value?: string | number }): void {
+  const index = notifyTypeLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
+  notifyTypeIndex.value = index
 }
 
 function onSubmit(): void {
@@ -137,15 +146,17 @@ function onSubmit(): void {
     showTip('通知内容不能超过 1024 个字符')
     return
   }
-  uni.showModal({
-    title: '发送通知',
-    content: `确认向 ${list.length} 位用户发送通知吗？`,
-    success: (res) => {
-      if (res.confirm) {
+  message
+    .confirm({
+      title: '发送通知',
+      msg: `确认向 ${list.length} 位用户发送通知吗？`,
+    })
+    .then((res) => {
+      if (res.action === 'confirm') {
         doSend(list, titleText, contentText)
       }
-    },
-  })
+    })
+    .catch(() => {})
 }
 
 async function doSend(userIds: string[], titleText: string, contentText: string): Promise<void> {

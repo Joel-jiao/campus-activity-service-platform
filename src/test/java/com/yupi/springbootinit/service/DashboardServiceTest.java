@@ -350,7 +350,7 @@ class DashboardServiceTest {
         Long id = insertAndReturnId(
                 "INSERT INTO student_credit_record(userId, activityId, credit, creditType, createTime, deleteTime) "
                         + "VALUES(?,?,?,?,?,?)",
-                userId, activityId, credit, "second_class", createTime, deleteTime);
+                userId, activityId, credit, "A", createTime, deleteTime);
         creditIds.add(id);
         if (!deleted) {
             activeCreditSum = activeCreditSum.add(credit);

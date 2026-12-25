@@ -9,20 +9,22 @@
       </view>
 
       <view class="filters">
-        <input
+        <wd-input
           v-model="keyword"
-          class="kw"
           placeholder="搜索学号/姓名"
           confirm-type="search"
+          clearable
           @confirm="onSearch"
         />
-        <picker :range="statusLabels" @change="onStatusChange">
-          <view class="picker">{{ statusLabels[statusIndex] }}</view>
-        </picker>
+        <wd-picker
+          :columns="statusLabels"
+          :model-value="statusLabels[statusIndex]"
+          @confirm="onStatusPicked"
+        />
       </view>
 
       <view class="toolbar">
-        <button size="mini" class="btn-primary" :disabled="exporting" @click="onExport">{{ exporting ? '导出中…' : '导出名单' }}</button>
+        <wd-button type="primary" size="small" :disabled="exporting" @click="onExport">{{ exporting ? '导出中…' : '导出名单' }}</wd-button>
         <text class="muted">共 {{ paged.total.value }} 条</text>
       </view>
 
@@ -38,8 +40,8 @@
         <view v-if="item.remark" class="row"><text class="k">报名备注</text><text class="v">{{ item.remark }}</text></view>
         <view v-if="item.auditRemark" class="row"><text class="k">审核备注</text><text class="v">{{ item.auditRemark }}</text></view>
         <view v-if="item.status === 0" class="btns">
-          <button size="mini" class="btn-primary" @click="onApprove(item)">通过</button>
-          <button size="mini" class="btn-danger" @click="openReject(item)">驳回</button>
+          <wd-button type="primary" size="small" @click="onApprove(item)">通过</wd-button>
+          <wd-button type="error" size="small" @click="openReject(item)">驳回</wd-button>
         </view>
       </view>
 
@@ -48,27 +50,34 @@
       </view>
     </view>
 
-    <view v-if="showReject" class="mask" @click="showReject = false">
-      <view class="modal" @click.stop>
+    <wd-popup
+      v-model="showReject"
+      position="center"
+      closable
+      custom-style="width: 86vw; max-width: 520px; background: transparent; overflow: visible;"
+    >
+      <view class="modal">
         <view class="modal-title">驳回报名：{{ rejectTarget?.userName ?? '' }}</view>
-        <textarea
+        <wd-textarea
           v-model="rejectRemark"
-          class="textarea"
-          maxlength="500"
           placeholder="驳回原因（必填，≤500）"
+          :maxlength="500"
+          show-word-limit
         />
         <view class="btns">
-          <button size="mini" @click="showReject = false">取消</button>
-          <button size="mini" class="btn-primary" :disabled="submitting" @click="doReject">确认驳回</button>
+          <wd-button type="info" size="small" @click="showReject = false">取消</wd-button>
+          <wd-button type="primary" size="small" :disabled="submitting" @click="doReject">确认驳回</wd-button>
         </view>
       </view>
-    </view>
+    </wd-popup>
+    <wd-message-box />
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { useMessage } from 'wot-design-uni'
 import type { SignUpQueryRequest, SignUpVO } from '@/api/generated'
 import { auditSignUp, exportSignUp, listActivitySignUpVOByPage } from '@/api/modules/signUp'
 import { ApiError } from '@/api/types'
@@ -84,6 +93,7 @@ import {signUpStatusClass,
 const statusLabels = ['全部状态', '待审核', '已报名', '已取消', '已签到', '爽约', '已驳回']
 const STATUS_VALUES: Array<number | undefined> = [undefined, 0, 1, 2, 3, 4, 5]
 
+const message = useMessage()
 const ready = ref(false)
 const activityId = ref('')
 const activityTitle = ref('')
@@ -126,8 +136,11 @@ function onSearch(): void {
   paged.reload({ keyword: keyword.value } as Partial<SignUpQueryRequest>).catch((err: unknown) => handleAuthError(err))
 }
 
-function onStatusChange(event: { detail: { value: string | number } }): void {
-  const index = Number(event.detail.value)
+function onStatusPicked(event: { value?: string | number }): void {
+  const index = statusLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
   statusIndex.value = index
   paged
     .reload({ status: STATUS_VALUES[index] } as Partial<SignUpQueryRequest>)
@@ -138,15 +151,17 @@ function onApprove(item: SignUpVO): void {
   if (!item.id) {
     return
   }
-  uni.showModal({
-    title: '通过报名',
-    content: `确定通过「${item.userName ?? ''}」的报名吗？`,
-    success: (res) => {
-      if (res.confirm) {
+  message
+    .confirm({
+      title: '通过报名',
+      msg: `确定通过「${item.userName ?? ''}」的报名吗？`,
+    })
+    .then((res) => {
+      if (res.action === 'confirm') {
         doApprove(item.id as string)
       }
-    },
-  })
+    })
+    .catch(() => {})
 }
 
 async function doApprove(id: string): Promise<void> {

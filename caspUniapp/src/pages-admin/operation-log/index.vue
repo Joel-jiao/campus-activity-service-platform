@@ -4,17 +4,21 @@
 
     <view v-else class="content casp-grid">
       <view class="filters">
-        <input v-model="userId" class="kw" placeholder="用户 ID" />
-        <input v-model="module" class="kw" placeholder="模块（精确匹配，≤64）" maxlength="64" />
+        <wd-input v-model="userId" placeholder="用户 ID" clearable />
+        <wd-input v-model="module" placeholder="模块（精确匹配，≤64）" :maxlength="64" clearable />
       </view>
       <view class="filters">
-        <picker :range="operationTypeLabels" @change="onTypeChange">
-          <view class="picker">{{ operationTypeLabels[typeIndex] }}</view>
-        </picker>
-        <picker :range="statusLabels" @change="onStatusChange">
-          <view class="picker">{{ statusLabels[statusIndex] }}</view>
-        </picker>
-        <input v-model="keyword" class="kw" placeholder="关键字（描述/用户名/目标ID）" confirm-type="search" @confirm="onSearch" />
+        <wd-picker
+          :columns="operationTypeLabels"
+          :model-value="operationTypeLabels[typeIndex]"
+          @confirm="onTypePicked"
+        />
+        <wd-picker
+          :columns="statusLabels"
+          :model-value="statusLabels[statusIndex]"
+          @confirm="onStatusPicked"
+        />
+        <wd-input v-model="keyword" placeholder="关键字（描述/用户名/目标ID）" confirm-type="search" clearable @confirm="onSearch" />
       </view>
       <view class="time-label">操作时间范围</view>
       <view class="time-range">
@@ -22,7 +26,7 @@
         <DateTimePicker v-model="endTime" placeholder="结束时间" />
       </view>
       <view class="toolbar">
-        <button size="mini" class="btn-primary" @click="onSearch">查询</button>
+        <wd-button type="primary" size="small" @click="onSearch">查询</wd-button>
         <text class="muted">共 {{ paged.total.value }} 条</text>
       </view>
 
@@ -109,17 +113,25 @@ function backToPortal(): void {
   if (pages.length > 1) {
     uni.navigateBack({ delta: 1 })
   } else {
-    uni.reLaunch({ url: '/pages-admin/index/index' })
+    uni.switchTab({ url: '/pages/mine/index' })
   }
 }
 
-function onTypeChange(event: { detail: { value: string | number } }): void {
-  typeIndex.value = Number(event.detail.value)
+function onTypePicked(event: { value?: string | number }): void {
+  const index = operationTypeLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
+  typeIndex.value = index
   onSearch()
 }
 
-function onStatusChange(event: { detail: { value: string | number } }): void {
-  statusIndex.value = Number(event.detail.value)
+function onStatusPicked(event: { value?: string | number }): void {
+  const index = statusLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
+  statusIndex.value = index
   onSearch()
 }
 

@@ -5,23 +5,25 @@
       <view v-if="activityTitle" class="muted">活动：{{ activityTitle }}</view>
       <view class="field">
         <text class="label">活动 ID *</text>
-        <input v-model="grantActivityId" class="input" placeholder="活动 ID（必填）" />
+        <wd-input v-model="grantActivityId" placeholder="活动 ID（必填）" clearable />
       </view>
       <view class="field">
-        <text class="label">学分类型 *</text>
-        <picker :range="creditTypeLabels" @change="onCreditTypeChange">
-          <view class="input">{{ creditTypeLabels[creditTypeIndex] }}</view>
-        </picker>
+        <text class="label">分值类型（须与活动属性一致）*</text>
+        <wd-picker
+          :columns="creditTypeLabels"
+          :model-value="creditTypeLabels[creditTypeIndex]"
+          @confirm="onCreditTypePicked"
+        />
       </view>
       <view class="field">
-        <text class="label">覆盖学分</text>
-        <input v-model="overrideCredit" class="input" type="digit" placeholder="可选，0~99.99 最多两位小数；空则用活动默认学分" />
+        <text class="label">覆盖分值/学时</text>
+        <wd-input v-model="overrideCredit" type="digit" placeholder="可选，0~99.99 最多两位小数；空则用活动默认分值/学时" clearable />
       </view>
       <view class="field">
         <text class="label">备注</text>
-        <input v-model="grantRemark" class="input" maxlength="512" placeholder="可选，≤512" />
+        <wd-input v-model="grantRemark" :maxlength="512" placeholder="可选，≤512" clearable />
       </view>
-      <button size="mini" class="btn-primary" :disabled="granting" @click="onGrant">{{ granting ? '发放中…' : '确认发放' }}</button>
+      <wd-button type="primary" size="large" block :disabled="granting" @click="onGrant">{{ granting ? '发放中…' : '确认发放' }}</wd-button>
 
       <view v-if="grantResult" class="result">
         <view class="result-title">发放结果</view>
@@ -34,14 +36,16 @@
     <view v-if="isAdmin" class="section records-section casp-grid">
       <view class="section-title">学分记录（管理员）</view>
       <view class="filters">
-        <input v-model="filterUserId" class="kw" placeholder="用户 ID" />
-        <input v-model="filterActivityId" class="kw" placeholder="活动 ID" />
+        <wd-input v-model="filterUserId" placeholder="用户 ID" clearable />
+        <wd-input v-model="filterActivityId" placeholder="活动 ID" clearable />
       </view>
       <view class="filters">
-        <input v-model="filterKeyword" class="kw" placeholder="关键字（姓名/学号/活动）" confirm-type="search" @confirm="onSearch" />
-        <picker :range="filterTypeLabels" @change="onFilterTypeChange">
-          <view class="picker">{{ filterTypeLabels[filterTypeIndex] }}</view>
-        </picker>
+        <wd-input v-model="filterKeyword" placeholder="关键字（姓名/学号/活动）" confirm-type="search" clearable @confirm="onSearch" />
+        <wd-picker
+          :columns="filterTypeLabels"
+          :model-value="filterTypeLabels[filterTypeIndex]"
+          @confirm="onFilterTypePicked"
+        />
       </view>
       <view class="time-label">获得时间范围</view>
       <view class="time-range">
@@ -49,8 +53,8 @@
         <DateTimePicker v-model="acquireTimeEnd" placeholder="结束时间" />
       </view>
       <view class="toolbar">
-        <button size="mini" class="btn-primary" @click="onSearch">查询</button>
-        <button size="mini" :disabled="exporting" @click="onExport">{{ exporting ? '导出中…' : '导出记录' }}</button>
+        <wd-button type="primary" size="small" @click="onSearch">查询</wd-button>
+        <wd-button type="info" size="small" :disabled="exporting" @click="onExport">{{ exporting ? '导出中…' : '导出记录' }}</wd-button>
         <text class="muted total">共 {{ paged.total.value }} 条</text>
       </view>
 
@@ -59,10 +63,13 @@
       <view v-for="item in paged.list.value" :key="item.id" class="card">
         <view class="row-head">
           <text class="title">{{ item.userName ?? '-' }}（{{ item.studentNo ?? '-' }}）</text>
-          <text class="credit">{{ item.credit ?? 0 }} 分</text>
+          <text class="credit">{{ item.credit ?? 0 }} {{ creditUnit(item.creditType) }}</text>
         </view>
         <view class="row"><text class="k">活动</text><text class="v">{{ item.activityTitle ?? item.activityId ?? '-' }}</text></view>
         <view class="row"><text class="k">类型</text><text class="v">{{ item.creditTypeText || creditTypeText(item.creditType) }}</text></view>
+        <view v-if="item.schoolYear || item.semester" class="row">
+          <text class="k">学年学期</text><text class="v">{{ item.schoolYear ?? '-' }} {{ item.semester ?? '-' }}</text>
+        </view>
         <view class="row"><text class="k">获得时间</text><text class="v">{{ item.acquireTime ?? '-' }}</text></view>
         <view v-if="item.remark" class="row"><text class="k">备注</text><text class="v">{{ item.remark }}</text></view>
       </view>
@@ -71,12 +78,14 @@
         {{ paged.loading.value ? '加载中…' : paged.finished.value ? '没有更多了' : '上拉加载更多' }}
       </view>
     </view>
+    <wd-message-box />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { useMessage } from 'wot-design-uni'
 import type { CreditGrantResultVO, CreditQueryRequest, CreditVO } from '@/api/generated'
 import { exportCredit, grantCredit, listCreditVOByPage } from '@/api/modules/credit'
 import { ApiError } from '@/api/types'
@@ -86,14 +95,15 @@ import { useUserStore } from '@/stores/user'
 import { handleAuthError, requireLogin } from '@/utils/auth'
 import { successToast } from '@/utils/notify'
 import { saveExportFile } from '@/utils/export'
-import {creditTypeText, stripEmptyParams, withConcurrentRetry, showTip} from '@/utils/format'
+import {creditTypeText, creditUnit, stripEmptyParams, withConcurrentRetry, showTip} from '@/utils/format'
 
-const creditTypeLabels = ['第二课堂', '综测', '志愿时长']
-const CREDIT_TYPE_VALUES = ['second_class', 'comprehensive', 'volunteer']
-const filterTypeLabels = ['全部类型', '第二课堂', '综测', '志愿时长']
+const creditTypeLabels = ['A类思想品德素质', 'B类科学文化素质', 'C类身体心理素质', 'D类就业创业能力', '学时']
+const CREDIT_TYPE_VALUES = ['A', 'B', 'C', 'D', 'STUDY_HOURS']
+const filterTypeLabels = ['全部类型', 'A类思想品德素质', 'B类科学文化素质', 'C类身体心理素质', 'D类就业创业能力', '学时']
 
 const store = useUserStore()
 const isAdmin = computed(() => store.state.role === 'admin')
+const message = useMessage()
 
 const grantActivityId = ref('')
 const activityTitle = ref('')
@@ -145,12 +155,20 @@ onLoad(async (options) => {
   }
 })
 
-function onCreditTypeChange(event: { detail: { value: string | number } }): void {
-  creditTypeIndex.value = Number(event.detail.value)
+function onCreditTypePicked(event: { value?: string | number }): void {
+  const index = creditTypeLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
+  creditTypeIndex.value = index
 }
 
-function onFilterTypeChange(event: { detail: { value: string | number } }): void {
-  filterTypeIndex.value = Number(event.detail.value)
+function onFilterTypePicked(event: { value?: string | number }): void {
+  const index = filterTypeLabels.indexOf(String(event.value ?? ''))
+  if (index < 0) {
+    return
+  }
+  filterTypeIndex.value = index
   onSearch()
 }
 
@@ -179,15 +197,17 @@ function onGrant(): void {
     return
   }
   const creditTypeLabel = creditTypeLabels[creditTypeIndex.value]
-  uni.showModal({
-    title: '发放学分',
-    content: `确定为活动 ${activityId} 发放「${creditTypeLabel}」学分吗？`,
-    success: (res) => {
-      if (res.confirm) {
+  message
+    .confirm({
+      title: '发放学分',
+      msg: `确定为活动 ${activityId} 发放「${creditTypeLabel}」学分吗？`,
+    })
+    .then((res) => {
+      if (res.action === 'confirm') {
         doGrant(activityId, overrideStr)
       }
-    },
-  })
+    })
+    .catch(() => {})
 }
 
 async function doGrant(activityId: string, overrideStr: string): Promise<void> {

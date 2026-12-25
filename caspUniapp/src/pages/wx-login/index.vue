@@ -10,21 +10,21 @@
     </view>
 
     <view class="btns">
-      <button size="mini" @click="onWxLogin">微信登录</button>
-      <button size="mini" @click="onCheckSession">校验会话</button>
-      <button size="mini" @click="onWxLogout">登出</button>
+      <wd-button size="small" type="primary" @click="onWxLogin">微信登录</wd-button>
+      <wd-button size="small" type="info" @click="onCheckSession">校验会话</wd-button>
+      <wd-button size="small" type="info" @click="onWxLogout">登出</wd-button>
     </view>
 
     <view class="bind" v-if="needBind">
       <view class="subtitle">绑定学号</view>
-      <input class="input" v-model="studentNo" placeholder="学号" />
-      <input class="input" v-model="password" password placeholder="口令" />
-      <button class="primary" @click="onBind">绑定</button>
+      <wd-input v-model="studentNo" placeholder="学号" clearable />
+      <wd-input v-model="password" placeholder="口令" :show-password="true" />
+      <wd-button type="primary" size="large" block @click="onBind">绑定</wd-button>
     </view>
 
     <!-- 手机号入口占位：隐私协议未声明、真机 getPhoneNumber code 未联调，补测并入 F6 §6.3 -->
     <view class="phone-slot" v-if="false">
-      <button @click="onPhone">获取手机号</button>
+      <wd-button type="info" @click="onPhone">获取手机号</wd-button>
     </view>
   </view>
   <!-- #endif -->
@@ -137,16 +137,18 @@ async function onPhone(): Promise<void> {
 </script>
 
 <style>
-.wxlogin { padding: 32rpx; font-size: 28rpx; color: #333; }
+.wxlogin { padding: 32rpx; font-size: 28rpx; color: #1d1d1f; }
 .title { font-size: 40rpx; font-weight: bold; margin-bottom: 24rpx; }
 .subtitle { font-size: 32rpx; font-weight: bold; margin: 24rpx 0 12rpx; }
-.card { padding: 16rpx; background: #f5f5f5; border-radius: 8rpx; margin-bottom: 24rpx; }
+.card { padding: 16rpx; background: #f5f5f7; border-radius: 8rpx; margin-bottom: 24rpx; }
 .row { display: flex; margin-bottom: 8rpx; }
-.k { width: 200rpx; color: #888; }
+.k { width: 200rpx; color: #6e6e73; }
 .v { flex: 1; word-break: break-all; }
 .btns { display: flex; flex-wrap: wrap; gap: 12rpx; }
 .bind { margin-top: 24rpx; }
-.input { height: 76rpx; line-height: 76rpx; border: 1px solid #ddd; border-radius: 8rpx; padding: 0 16rpx; margin-bottom: 12rpx; }
-.primary { background: #007aff; color: #fff; margin-top: 12rpx; }
-.hint { color: #aaa; margin-top: 24rpx; }
+.input { height: 76rpx; line-height: 76rpx; border: 1px solid #d2d2d7; border-radius: 8rpx; padding: 0 16rpx; margin-bottom: 12rpx; }
+.wxlogin .bind .wd-input { display: flex; align-items: center; box-sizing: border-box; height: 44px; margin-bottom: 12px; padding: 0 12px; background: var(--casp-bg-card); border: 1px solid var(--casp-border-strong); border-radius: var(--casp-radius-md); }
+.wxlogin .bind .wd-input::after { display: none; }
+.primary { background: #0071e3; color: #fff; margin-top: 12rpx; }
+.hint { color: #6e6e73; margin-top: 24rpx; }
 </style>

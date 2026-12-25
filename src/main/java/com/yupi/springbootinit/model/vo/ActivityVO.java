@@ -138,9 +138,98 @@ public class ActivityVO implements Serializable {
     private Date updateTime;
 
     /**
-     * 当前登录人是否已有效报名（详情实时计算；分页列表 R2 固定 false 占位，R3 批量填充）
+     * 当前登录人是否已有效报名（详情实时计算；分页列表 R3 批量填充）
      */
     private Boolean registered;
+
+    // region CORE 专项新增字段（活动详情表 25 字段）
+
+    /**
+     * 活动属性/活动类别值：A/B/C/D/STUDY_HOURS
+     */
+    private String activityAttr;
+
+    /**
+     * 活动属性/活动类别中文名（由 Service 按 CreditTypeEnum 填充）
+     */
+    private String activityAttrText;
+
+    /**
+     * 发起者电话
+     */
+    private String organizerPhone;
+
+    /**
+     * 发起者学工号
+     */
+    private String organizerStudentNo;
+
+    /**
+     * 发起单位
+     */
+    private String organizerUnit;
+
+    /**
+     * 面向年级
+     */
+    private String targetGrade;
+
+    /**
+     * 面向对象
+     */
+    private String targetObject;
+
+    /**
+     * 是否为社团活动：0-否 1-是
+     */
+    private Integer isClubActivity;
+
+    /**
+     * 活动学年（YYYY-YYYY）
+     */
+    private String schoolYear;
+
+    /**
+     * 活动学期：第一学期/第二学期
+     */
+    private String semester;
+
+    /**
+     * 学时
+     */
+    private BigDecimal studyHours;
+
+    /**
+     * 视频链接
+     */
+    private String videoLink;
+
+    /**
+     * 面向群体
+     */
+    private String targetGroup;
+
+    /**
+     * 注意事项
+     */
+    private String notes;
+
+    /**
+     * 活动图片 URL（多个逗号分隔）
+     */
+    private String activityImages;
+
+    /**
+     * 申请时间（服务端创建时写入，只读）
+     */
+    private Date applyTime;
+
+    /**
+     * 当前登录人是否完成活动（仅详情按 viewer 派生：sign_up.status=3 已签到 → true；列表为 null）
+     */
+    private Boolean completed;
+
+    // endregion
 
     private static final long serialVersionUID = 1L;
 }

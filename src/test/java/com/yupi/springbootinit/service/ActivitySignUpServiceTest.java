@@ -53,6 +53,9 @@ class ActivitySignUpServiceTest {
     @Resource
     private ActivityMapper activityMapper;
 
+    @Resource
+    private ActivityCategoryService activityCategoryService;
+
     private User admin;
 
     private final List<Long> createdActivityIds = new ArrayList<>();
@@ -348,10 +351,12 @@ class ActivitySignUpServiceTest {
         Date signUpEnd = new Date(now.getTime() + signUpEndOffsetHours * 3600_000L);
         ActivityAddRequest request = new ActivityAddRequest();
         request.setActivityTitle(title);
-        request.setCategoryId(1L);
+        request.setActivityDesc("CORE 夹具活动介绍");
+        request.setCategoryId(activityCategoryService.listCategoryVO().get(0).getId());
         request.setLocation("R3测试地点");
         request.setMaxParticipants(maxParticipants);
         request.setNeedAudit(needAudit);
+        fillCoreFields(request, "CORE-SU-001");
         // 报名开始：开放窗口取当前-1h；过期窗口（截止在过去）取截止-1h，保证严格 start<end 且窗口已过期
         Date signUpStart = new Date(Math.min(now.getTime() - 3600_000L, signUpEnd.getTime() - 3600_000L));
         request.setSignUpStartTime(signUpStart);
@@ -370,10 +375,12 @@ class ActivitySignUpServiceTest {
         Date now = new Date();
         ActivityAddRequest request = new ActivityAddRequest();
         request.setActivityTitle(title);
-        request.setCategoryId(1L);
+        request.setActivityDesc("CORE 夹具活动介绍");
+        request.setCategoryId(activityCategoryService.listCategoryVO().get(0).getId());
         request.setLocation("R3测试地点");
         request.setMaxParticipants(maxParticipants);
         request.setNeedAudit(0);
+        fillCoreFields(request, "CORE-SU-002");
         request.setSignUpStartTime(new Date(now.getTime() + 3600_000L));
         request.setSignUpEndTime(new Date(now.getTime() + 86400_000L));
         request.setStartTime(new Date(now.getTime() + 2L * 86400_000L));
@@ -390,10 +397,12 @@ class ActivitySignUpServiceTest {
         Date now = new Date();
         ActivityAddRequest request = new ActivityAddRequest();
         request.setActivityTitle(title);
-        request.setCategoryId(1L);
+        request.setActivityDesc("CORE 夹具活动介绍");
+        request.setCategoryId(activityCategoryService.listCategoryVO().get(0).getId());
         request.setLocation("R3测试地点");
         request.setMaxParticipants(10);
         request.setNeedAudit(0);
+        fillCoreFields(request, "CORE-SU-003");
         request.setSignUpStartTime(new Date(now.getTime() - 3600_000L));
         request.setSignUpEndTime(new Date(now.getTime() + 86400_000L));
         request.setStartTime(new Date(now.getTime() + 2L * 86400_000L));
@@ -401,6 +410,23 @@ class ActivitySignUpServiceTest {
         Long activityId = activityService.addActivity(request, organizer);
         createdActivityIds.add(activityId);
         return activityId;
+    }
+
+    /**
+     * CORE 专项活动必填新字段夹具
+     */
+    private void fillCoreFields(ActivityAddRequest request, String studentNo) {
+        request.setActivityAttr("A");
+        request.setOrganizerPhone("13800000001");
+        request.setOrganizerStudentNo(studentNo);
+        request.setOrganizerUnit("测试学院");
+        request.setTargetGrade("2026级");
+        request.setTargetObject("全体学生");
+        request.setTargetGroup("在校学生");
+        request.setIsClubActivity(0);
+        request.setSchoolYear("2026-2027");
+        request.setSemester("第一学期");
+        request.setStudyHours(new java.math.BigDecimal("0.00"));
     }
 
     private User registerUser(long timestamp, int index) {

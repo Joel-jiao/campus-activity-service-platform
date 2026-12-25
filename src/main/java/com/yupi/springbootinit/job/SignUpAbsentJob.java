@@ -1,5 +1,6 @@
 package com.yupi.springbootinit.job;
 
+import com.yupi.springbootinit.cache.ScheduledJobLockManager;
 import com.yupi.springbootinit.service.ActivitySignUpService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,7 +18,10 @@ import java.util.List;
  * <p>
  * 候选扫描与 CAS 更新均为条件 SQL，天然幂等；CAS 语句内置 NOT EXISTS 有效签到兜底，
  * 扫描后签到事务提交时更新 0 行自动跳过。单条失败仅告警并继续，Job 方法不加事务
- * （每条独立提交，避免一条失败回滚整批）。单实例阶段不引入分布式锁，多实例锁在 R9 评估。
+ * （每条独立提交，避免一条失败回滚整批）。
+ * 多实例部署（BUS-04 / TD-19）：入口通过 {@link ScheduledJobLockManager} 获取 Redis 分布式锁
+ * （casp:job:lock:signup-absent，TTL 280s），未获取到锁或 Redis 异常时跳过本轮，
+ * 条件 CAS 幂等仍是核心一致性兜底。
  *
  * @author campus-activity
  */
@@ -30,8 +34,21 @@ public class SignUpAbsentJob {
      */
     private static final int BATCH_LIMIT = 200;
 
+    /**
+     * 分布式任务锁名称
+     */
+    private static final String LOCK_NAME = "signup-absent";
+
+    /**
+     * 分布式任务锁过期时间（秒），覆盖 200 条批量扫描预期耗时；异常崩溃由 TTL 自动释放
+     */
+    private static final long LOCK_TTL_SECONDS = 280L;
+
     @Resource
     private ActivitySignUpService activitySignUpService;
+
+    @Resource
+    private ScheduledJobLockManager scheduledJobLockManager;
 
     /**
      * 扫描爽约候选并逐条 CAS 置爽约。
@@ -41,6 +58,14 @@ public class SignUpAbsentJob {
      */
     @Scheduled(cron = "${casp.checkin.absent-job-cron:0 */5 * * * *}")
     public void scanAndMarkAbsent() {
+        // 多实例互斥（BUS-04）：持有锁的实例执行，其余实例本轮跳过
+        scheduledJobLockManager.runWithLock(LOCK_NAME, LOCK_TTL_SECONDS, this::doScanAndMarkAbsent);
+    }
+
+    /**
+     * 实际扫描与爽约流转执行体（在分布式锁内执行）
+     */
+    private void doScanAndMarkAbsent() {
         try {
             List<Long> candidateIds = activitySignUpService.listAbsentCandidateIds(BATCH_LIMIT);
             for (Long signUpId : candidateIds) {

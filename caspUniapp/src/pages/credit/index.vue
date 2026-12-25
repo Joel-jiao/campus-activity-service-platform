@@ -7,8 +7,8 @@
       </view>
       <view class="row"><text class="k">记录数</text><text class="v">{{ summary?.totalCount ?? 0 }}</text></view>
       <view v-for="t in summary?.typeList ?? []" :key="t.creditType" class="row">
-        <text class="k">{{ t.creditTypeText ?? t.creditType }}</text>
-        <text class="v">{{ t.totalCredit ?? 0 }} 分 · {{ t.count ?? 0 }} 条</text>
+        <text class="k">{{ t.creditTypeText ?? creditTypeText(t.creditType) }}</text>
+        <text class="v">{{ t.totalCredit ?? 0 }} {{ creditUnit(t.creditType) }} · {{ t.count ?? 0 }} 条</text>
       </view>
     </view>
 
@@ -19,7 +19,13 @@
         <text class="title" @click="goDetail(item.activityId)">{{ item.activityTitle ?? '-' }}</text>
         <text class="badge badge-green">{{ item.creditTypeText ?? item.creditType ?? '-' }}</text>
       </view>
-      <view class="row"><text class="k">学分</text><text class="v score">{{ item.credit ?? 0 }}</text></view>
+      <view class="row">
+        <text class="k">{{ item.creditType === 'STUDY_HOURS' ? '学时' : '学分' }}</text>
+        <text class="v score">{{ item.credit ?? 0 }} {{ creditUnit(item.creditType) }}</text>
+      </view>
+      <view v-if="item.schoolYear || item.semester" class="row">
+        <text class="k">学年学期</text><text class="v">{{ item.schoolYear ?? '-' }} {{ item.semester ?? '-' }}</text>
+      </view>
       <view class="row"><text class="k">获得时间</text><text class="v">{{ item.acquireTime ?? '-' }}</text></view>
       <view v-if="item.remark" class="row"><text class="k">备注</text><text class="v">{{ item.remark }}</text></view>
     </view>
@@ -37,6 +43,7 @@ import type { CreditQueryRequest, CreditSummaryVO, CreditVO } from '@/api/genera
 import { getMySummary, listMyCreditVOByPage } from '@/api/modules/credit'
 import { usePagedList } from '@/hooks/usePagedList'
 import { requireLogin, handleAuthError } from '@/utils/auth'
+import { creditTypeText, creditUnit } from '@/utils/format'
 
 const summary = ref<CreditSummaryVO | null>(null)
 

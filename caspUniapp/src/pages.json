@@ -14,13 +14,6 @@
 			}
 		},
 		{
-			"path": "pages/my-signups/index",
-			"style": {
-				"navigationBarTitleText": "我的报名",
-				"enablePullDownRefresh": true
-			}
-		},
-		{
 			"path": "pages/checkin/index",
 			"style": {
 				"navigationBarTitleText": "签到"
@@ -69,12 +62,6 @@
 		{
 			"root": "pages-admin",
 			"pages": [
-				{
-					"path": "index/index",
-					"style": {
-						"navigationBarTitleText": "管理工作台"
-					}
-				},
 				{
 					"path": "dashboard/index",
 					"style": {
@@ -154,17 +141,13 @@
 		}
 	],
 	"tabBar": {
-		"color": "#999999",
-		"selectedColor": "#007aff",
+		"color": "#6e6e73",
+		"selectedColor": "#0071e3",
 		"backgroundColor": "#ffffff",
 		"list": [
 			{
 				"pagePath": "pages/activity/index",
 				"text": "活动"
-			},
-			{
-				"pagePath": "pages/my-signups/index",
-				"text": "我的报名"
 			},
 			{
 				"pagePath": "pages/notification/index",
@@ -176,11 +159,17 @@
 			}
 		]
 	},
+	"easycom": {
+		"autoscan": true,
+		"custom": {
+			"^wd-(.*)": "wot-design-uni/components/wd-$1/wd-$1.vue"
+		}
+	},
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "校园活动",
-		"navigationBarBackgroundColor": "#F8F8F8",
-		"backgroundColor": "#F8F8F8"
+		"navigationBarBackgroundColor": "#F5F5F7",
+		"backgroundColor": "#F5F5F7"
 	},
 	"uniIdRouter": {}
 }

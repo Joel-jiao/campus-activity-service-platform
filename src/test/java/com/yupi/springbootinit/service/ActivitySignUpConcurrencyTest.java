@@ -54,6 +54,9 @@ class ActivitySignUpConcurrencyTest {
     @Resource
     private UserService userService;
 
+    @Resource
+    private ActivityCategoryService activityCategoryService;
+
     private User admin;
 
     private final List<Long> createdActivityIds = new ArrayList<>();
@@ -199,10 +202,22 @@ class ActivitySignUpConcurrencyTest {
     private Long createOpenActivity(String title, int maxParticipants, int needAudit) {
         ActivityAddRequest request = new ActivityAddRequest();
         request.setActivityTitle(title);
-        request.setCategoryId(1L);
+        request.setActivityDesc("CORE 夹具活动介绍");
+        request.setCategoryId(activityCategoryService.listCategoryVO().get(0).getId());
         request.setLocation("R3并发测试地点");
         request.setMaxParticipants(maxParticipants);
         request.setNeedAudit(needAudit);
+        request.setActivityAttr("A");
+        request.setOrganizerPhone("13800000001");
+        request.setOrganizerStudentNo("CORE-CC-001");
+        request.setOrganizerUnit("测试学院");
+        request.setTargetGrade("2026级");
+        request.setTargetObject("全体学生");
+        request.setTargetGroup("在校学生");
+        request.setIsClubActivity(0);
+        request.setSchoolYear("2026-2027");
+        request.setSemester("第一学期");
+        request.setStudyHours(new java.math.BigDecimal("0.00"));
         Date now = new Date();
         request.setSignUpStartTime(new Date(now.getTime() - 3600_000L));
         request.setSignUpEndTime(new Date(now.getTime() + 86400_000L));

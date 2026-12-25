@@ -5,6 +5,7 @@ import com.yupi.springbootinit.model.dto.activity.ActivityAddRequest;
 import com.yupi.springbootinit.model.entity.Activity;
 import com.yupi.springbootinit.model.entity.ActivitySignUp;
 import com.yupi.springbootinit.model.entity.User;
+import com.yupi.springbootinit.service.ActivityCategoryService;
 import com.yupi.springbootinit.service.ActivityService;
 import com.yupi.springbootinit.service.UserService;
 import org.junit.jupiter.api.AfterEach;
@@ -48,6 +49,9 @@ class ActivityMapperTest {
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private ActivityCategoryService activityCategoryService;
 
     private User admin;
 
@@ -158,10 +162,22 @@ class ActivityMapperTest {
         Date now = new Date();
         ActivityAddRequest request = new ActivityAddRequest();
         request.setActivityTitle(title);
-        request.setCategoryId(1L);
+        request.setActivityDesc("CORE 夹具活动介绍");
+        request.setCategoryId(activityCategoryService.listCategoryVO().get(0).getId());
         request.setLocation("R3-Mapper测试地点");
         request.setMaxParticipants(maxParticipants);
         request.setNeedAudit(0);
+        request.setActivityAttr("A");
+        request.setOrganizerPhone("13800000001");
+        request.setOrganizerStudentNo("CORE-MAP-001");
+        request.setOrganizerUnit("测试学院");
+        request.setTargetGrade("2026级");
+        request.setTargetObject("全体学生");
+        request.setTargetGroup("在校学生");
+        request.setIsClubActivity(0);
+        request.setSchoolYear("2026-2027");
+        request.setSemester("第一学期");
+        request.setStudyHours(new java.math.BigDecimal("0.00"));
         request.setSignUpStartTime(new Date(now.getTime() - 3600_000L));
         request.setSignUpEndTime(new Date(now.getTime() + 86400_000L));
         request.setStartTime(new Date(now.getTime() + 2L * 86400_000L));

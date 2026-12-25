@@ -2,10 +2,14 @@ package com.yupi.springbootinit.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.yupi.springbootinit.model.dto.credit.ActivityScoreQueryRequest;
+import com.yupi.springbootinit.model.dto.credit.ComprehensiveQueryRequest;
 import com.yupi.springbootinit.model.dto.credit.CreditGrantRequest;
 import com.yupi.springbootinit.model.dto.credit.CreditQueryRequest;
 import com.yupi.springbootinit.model.entity.StudentCreditRecord;
 import com.yupi.springbootinit.model.entity.User;
+import com.yupi.springbootinit.model.vo.ActivityScoreVO;
+import com.yupi.springbootinit.model.vo.ComprehensiveScoreVO;
 import com.yupi.springbootinit.model.vo.CreditGrantResultVO;
 import com.yupi.springbootinit.model.vo.CreditSummaryVO;
 import com.yupi.springbootinit.model.vo.CreditVO;
@@ -43,12 +47,30 @@ public interface StudentCreditService extends IService<StudentCreditRecord> {
     Page<CreditVO> listMyCreditVOPage(CreditQueryRequest creditQueryRequest, User loginUser);
 
     /**
-     * 我的学分汇总：固定按三种学分类型返回补零行，并给出合计与总条数。
+     * 我的学分汇总：固定按 5 种分值类型（A/B/C/D/STUDY_HOURS）返回补零行，并给出合计与总条数。
      *
      * @param loginUser 当前登录人
      * @return 汇总 VO
      */
     CreditSummaryVO getMySummary(User loginUser);
+
+    /**
+     * CORE D-8：我的综测成绩统计分页（仅本人；按学年+学期分组；ABCD 求和 + 加权总分；学时排除）。
+     *
+     * @param request   查询条件（schoolYear/semester 可选，current/pageSize）
+     * @param loginUser 当前登录人
+     * @return 综测成绩分页
+     */
+    Page<ComprehensiveScoreVO> listMyComprehensiveScorePage(ComprehensiveQueryRequest request, User loginUser);
+
+    /**
+     * CORE D-9：我的活动分数统计分页（仅本人；仅 ABCD 类记录，学时排除）。
+     *
+     * @param request   查询条件（schoolYear/semester 可选，current/pageSize）
+     * @param loginUser 当前登录人
+     * @return 活动分数分页
+     */
+    Page<ActivityScoreVO> listMyActivityScorePage(ActivityScoreQueryRequest request, User loginUser);
 
     /**
      * 管理员学分分页：不覆盖 userId（传入则精确过滤，不传查全校）。

@@ -1,10 +1,13 @@
 package com.yupi.springbootinit.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.yupi.springbootinit.handler.EncryptedPhoneTypeHandler;
 import lombok.Data;
+import org.apache.ibatis.type.JdbcType;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -18,7 +21,7 @@ import java.util.Date;
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
  * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
  */
-@TableName(value = "user")
+@TableName(value = "user", autoResultMap = true)
 @Data
 public class User implements Serializable {
 
@@ -89,8 +92,9 @@ public class User implements Serializable {
     private String userClass;
 
     /**
-     * 联系电话
+     * 联系电话（SEC-10：落库为 AES-256-GCM 密文 v1:Base64，读写由 TypeHandler 透明加解密）
      */
+    @TableField(value = "userPhone", typeHandler = EncryptedPhoneTypeHandler.class, jdbcType = JdbcType.VARCHAR)
     private String userPhone;
 
     /**

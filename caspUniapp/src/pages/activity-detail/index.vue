@@ -6,27 +6,47 @@
         <text v-if="activity.registered" class="badge badge-green">已报名</text>
         <text :class="statusClass(activity.status)">{{ activityStatusText(activity.status) }}</text>
       </view>
-      <view class="row"><text class="k">分类</text><text class="v">{{ activity.categoryName ?? '-' }}</text></view>
-      <view class="row"><text class="k">发起人</text><text class="v">{{ activity.organizerName ?? '-' }}</text></view>
-      <view class="row"><text class="k">地点</text><text class="v">{{ activity.location ?? '-' }}</text></view>
-      <view class="row"><text class="k">报名</text><text class="v">{{ activity.signUpStartTime ?? '-' }} ~ {{ activity.signUpEndTime ?? '-' }}</text></view>
-      <view class="row"><text class="k">进行</text><text class="v">{{ activity.startTime ?? '-' }} ~ {{ activity.endTime ?? '-' }}</text></view>
+      <!-- CORE：活动详情表 25 字段（无值统一显示 -） -->
+      <view class="row"><text class="k">活动名称</text><text class="v">{{ display(activity.activityTitle) }}</text></view>
+      <view class="row"><text class="k">活动属性</text><text class="v">{{ display(activity.activityAttrText || creditTypeText(activity.activityAttr)) }}</text></view>
+      <view class="row"><text class="k">活动大类</text><text class="v">{{ display(activity.categoryName) }}</text></view>
+      <view class="row"><text class="k">发起者电话</text><text class="v">{{ display(activity.organizerPhone) }}</text></view>
+      <view class="row"><text class="k">发起者学工号</text><text class="v">{{ display(activity.organizerStudentNo) }}</text></view>
+      <view class="row"><text class="k">发起者姓名</text><text class="v">{{ display(activity.organizerName) }}</text></view>
+      <view class="row"><text class="k">发起单位</text><text class="v">{{ display(activity.organizerUnit) }}</text></view>
+      <view class="row"><text class="k">面向年级</text><text class="v">{{ display(activity.targetGrade) }}</text></view>
+      <view class="row"><text class="k">面向对象</text><text class="v">{{ display(activity.targetObject) }}</text></view>
+      <view class="row"><text class="k">是否为社团活动</text><text class="v">{{ clubText(activity.isClubActivity) }}</text></view>
+      <view class="row"><text class="k">活动申请开始时间</text><text class="v">{{ display(activity.signUpStartTime) }}</text></view>
+      <view class="row"><text class="k">活动申请结束时间</text><text class="v">{{ display(activity.signUpEndTime) }}</text></view>
       <view class="row">
-        <text class="k">名额</text>
-        <text class="v">{{ activity.currentParticipants ?? 0 }} / {{ activity.maxParticipants ?? 0 }}（余 {{ activity.remainingParticipants ?? 0 }}）</text>
+        <text class="k">招募人数</text>
+        <text class="v">{{ display(activity.maxParticipants) }}（已报 {{ activity.currentParticipants ?? 0 }}，余 {{ activity.remainingParticipants ?? '-' }}）</text>
         <text class="credit">学分 {{ activity.credit ?? 0 }}</text>
       </view>
-      <view class="desc">{{ activity.activityDesc ?? '' }}</view>
+      <view class="row"><text class="k">活动开始时间</text><text class="v">{{ display(activity.startTime) }}</text></view>
+      <view class="row"><text class="k">活动结束时间</text><text class="v">{{ display(activity.endTime) }}</text></view>
+      <view class="row"><text class="k">活动学年</text><text class="v">{{ display(activity.schoolYear) }}</text></view>
+      <view class="row"><text class="k">活动学期</text><text class="v">{{ display(activity.semester) }}</text></view>
+      <view class="row"><text class="k">学时</text><text class="v">{{ display(activity.studyHours) }}</text></view>
+      <view class="row"><text class="k">视频链接</text><text class="v">{{ display(activity.videoLink) }}</text></view>
+      <view class="row"><text class="k">面向群体</text><text class="v">{{ display(activity.targetGroup) }}</text></view>
+      <view class="row"><text class="k">活动地点</text><text class="v">{{ display(activity.location) }}</text></view>
+      <view class="row"><text class="k">活动介绍</text><text class="v">{{ display(activity.activityDesc) }}</text></view>
+      <view class="row"><text class="k">注意事项</text><text class="v">{{ display(activity.notes) }}</text></view>
+      <view class="row"><text class="k">活动图片</text><text class="v">{{ display(activity.activityImages) }}</text></view>
+      <view class="row"><text class="k">申请时间</text><text class="v">{{ display(activity.applyTime) }}</text></view>
+      <view class="row"><text class="k">本人是否完成活动</text><text class="v">{{ completedText }}</text></view>
     </view>
     <view v-else class="empty">{{ loading ? '加载中…' : '活动不存在' }}</view>
 
     <view v-if="activity" class="btns">
-      <button v-if="canSignUp" size="mini" class="btn-primary" @click="onSignUp">立即报名</button>
-      <button v-if="activity.registered && canCancel" size="mini" class="btn-danger" @click="onCancelSignUp">取消报名</button>
-      <button v-if="activity.registered" size="mini" class="btn-primary" @click="goCheckIn">去签到</button>
-      <button v-if="!canSignUp && !activity.registered" size="mini" disabled>
+      <wd-button v-if="canSignUp" type="primary" size="small" @click="onSignUp">立即报名</wd-button>
+      <wd-button v-if="activity.registered && canCancel" type="error" size="small" @click="onCancelSignUp">取消报名</wd-button>
+      <wd-button v-if="activity.registered" type="primary" size="small" @click="goCheckIn">去签到</wd-button>
+      <wd-button v-if="!canSignUp && !activity.registered" type="info" size="small" disabled>
         {{ signUpDisabledReason }}
-      </button>
+      </wd-button>
     </view>
 
     <view v-if="activity" class="card">
@@ -49,11 +69,17 @@
         <view class="fb-content">{{ item.content }}</view>
       </view>
       <view v-if="feedbackList.length === 0" class="empty-sm">暂无评价</view>
-      <button size="mini" class="btn-primary" @click="showFeedbackForm = true">写评价</button>
+      <wd-button type="primary" size="small" @click="showFeedbackForm = true">写评价</wd-button>
     </view>
 
-    <view v-if="showFeedbackForm" class="mask" @click="showFeedbackForm = false">
-      <view class="form" @click.stop>
+    <wd-popup
+      v-model="showFeedbackForm"
+      position="center"
+      closable
+      :z-index="1000"
+      custom-style="width: 92%; max-width: 480px; background: transparent;"
+    >
+      <view class="form">
         <view class="section">提交评价（评分覆盖原评价）</view>
         <view class="score-row">
           <text
@@ -64,27 +90,32 @@
             @click="feedbackScore = n"
           >★</text>
         </view>
-        <textarea v-model="feedbackContent" class="fb-input" placeholder="评价内容（必填）" maxlength="500" />
+        <wd-textarea v-model="feedbackContent" placeholder="评价内容（必填）" :maxlength="500" show-word-limit />
         <!-- 评价图片入口：images 字段格式（逗号分隔/JSON）待后端确认后接入，本轮隐藏（D-4） -->
         <view class="btns">
-          <button size="mini" @click="showFeedbackForm = false">取消</button>
-          <button size="mini" class="btn-primary" @click="onSubmitFeedback">提交</button>
+          <wd-button type="info" size="small" @click="showFeedbackForm = false">取消</wd-button>
+          <wd-button type="primary" size="small" @click="onSubmitFeedback">提交</wd-button>
         </view>
       </view>
-    </view>
+    </wd-popup>
+
+    <wd-message-box />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import { useMessage } from 'wot-design-uni'
 import type { ActivityVO, FeedbackPageVO, FeedbackVO } from '@/api/generated'
 import { getActivityVO } from '@/api/modules/activity'
 import { addSignUp, cancelSignUp, listMySignUpVOByPage } from '@/api/modules/signUp'
 import { addFeedback, listFeedbackVOByPage } from '@/api/modules/feedback'
 import { requireLogin, handleAuthError } from '@/utils/auth'
 import { errorToast, successToast } from '@/utils/notify'
-import { activityStatusText, statusClass, withConcurrentRetry } from '@/utils/format'
+import { activityStatusText, statusClass, withConcurrentRetry, creditTypeText } from '@/utils/format'
+
+const message = useMessage()
 
 const activityId = ref('')
 const activity = ref<ActivityVO | null>(null)
@@ -94,6 +125,33 @@ const feedbackList = ref<FeedbackVO[]>([])
 const showFeedbackForm = ref(false)
 const feedbackScore = ref(5)
 const feedbackContent = ref('')
+
+/** 字段空值统一显示 - */
+function display(value: unknown): string {
+  if (value === undefined || value === null || value === '') {
+    return '-'
+  }
+  return String(value)
+}
+
+function clubText(value?: number): string {
+  if (value === 1) {
+    return '是'
+  }
+  if (value === 0) {
+    return '否'
+  }
+  return '-'
+}
+
+/** 本人是否完成活动：由后端按当前登录人 sign_up.status=3 派生 */
+const completedText = computed(() => {
+  const completed = activity.value?.completed
+  if (completed === undefined || completed === null) {
+    return '-'
+  }
+  return completed ? '已完成' : '未完成'
+})
 
 const canSignUp = computed(() => {
   const a = activity.value
@@ -131,6 +189,10 @@ const scoreDistribution = computed(() => {
 })
 
 onLoad((options) => {
+  // CORE D-11：详情页加载即登录守卫
+  if (!requireLogin()) {
+    return
+  }
   const id = options && typeof options.id === 'string' ? options.id : ''
   activityId.value = id
   if (!id) {
@@ -181,15 +243,14 @@ function onCancelSignUp(): void {
   if (!requireLogin()) {
     return
   }
-  uni.showModal({
-    title: '取消报名',
-    content: '确定取消该活动的报名吗？',
-    success: (res) => {
-      if (res.confirm) {
+  message
+    .confirm({ title: '取消报名', msg: '确定取消该活动的报名吗？', zIndex: 1000 })
+    .then((res) => {
+      if (res.action === 'confirm') {
         doCancel()
       }
-    },
-  })
+    })
+    .catch(() => undefined)
 }
 
 async function doCancel(): Promise<void> {

@@ -44,9 +44,10 @@
           AND deleteTime IS NULL
     </update>
 
-    <!-- R5 学分发放：主键当前读 + FOR UPDATE 行级 X 锁（R5 D-2）；显式列，禁止 SELECT *（agent.md §6.4） -->
+    <!-- R5 学分发放：主键当前读 + FOR UPDATE 行级 X 锁（R5 D-2）；显式列，禁止 SELECT *（agent.md §6.4）
+         CORE D-10：追加 activityAttr/studyHours/schoolYear/semester，供发分类型派生、学时取值与快照写入 -->
     <select id="selectIdForUpdate" resultType="com.yupi.springbootinit.model.entity.Activity">
-        SELECT id, organizerId, credit
+        SELECT id, organizerId, activityTitle, credit, activityAttr, studyHours, schoolYear, semester
         FROM activity
         WHERE id = #{id}
           AND deleteTime IS NULL

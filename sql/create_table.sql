@@ -77,7 +77,7 @@ CREATE TABLE `user` (
                         `userName` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '姓名',
                         `userCollege` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '学院',
                         `userClass` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '班级',
-                        `userPhone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '联系电话',
+                        `userPhone` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '联系电话（SEC-10 起落库为 AES-256-GCM 密文 v1:Base64，明文 11 位约 55 字符；应用层透明加解密）',
                         `createTime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
                         `updateTime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
                         `deleteTime` datetime DEFAULT NULL COMMENT '逻辑删除时间，NULL=未删除',
@@ -136,6 +136,21 @@ CREATE TABLE `activity` (
                             `auditUserId` bigint DEFAULT NULL COMMENT '审核人id(关联 user.id)',
                             `auditTime` datetime DEFAULT NULL COMMENT '审核时间',
                             `auditRemark` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '审核意见/驳回原因',
+                            `activityAttr` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '活动属性/活动类别：A-A类思想品德素质 / B-B类科学文化素质 / C-C类身体心理素质 / D-D类就业创业能力 / STUDY_HOURS-学时',
+                            `organizerPhone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '发起者电话（发布活动者联系电话）',
+                            `organizerStudentNo` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '发起者学工号',
+                            `organizerUnit` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '发起单位',
+                            `targetGrade` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '面向年级',
+                            `targetObject` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '面向对象',
+                            `isClubActivity` tinyint NOT NULL DEFAULT '0' COMMENT '是否为社团活动：0-否 1-是',
+                            `schoolYear` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '活动学年（YYYY-YYYY，相邻年）',
+                            `semester` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '活动学期：第一学期/第二学期',
+                            `studyHours` decimal(5,2) NOT NULL DEFAULT '0.00' COMMENT '学时（0~99.99，活动属性为 STUDY_HOURS 时须大于 0）',
+                            `videoLink` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '视频链接（http/https）',
+                            `targetGroup` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '面向群体',
+                            `notes` varchar(1024) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '注意事项',
+                            `activityImages` varchar(1024) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '活动图片URL（多个逗号分隔）',
+                            `applyTime` datetime DEFAULT NULL COMMENT '申请时间（服务端创建活动时写入，只读）',
                             `createTime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
                             `updateTime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
                             `deleteTime` datetime DEFAULT NULL COMMENT '逻辑删除时间，NULL=未删除',
@@ -144,7 +159,8 @@ CREATE TABLE `activity` (
                             KEY `idx_categoryId` (`categoryId`),
                             KEY `idx_status` (`status`),
                             KEY `idx_startTime` (`startTime`),
-                            KEY `idx_cat_status_start` (`categoryId`,`status`,`startTime`) COMMENT '类别+状态+时间高频列表筛选组合索引'
+                            KEY `idx_cat_status_start` (`categoryId`,`status`,`startTime`) COMMENT '类别+状态+时间高频列表筛选组合索引',
+                            KEY `idx_major_term` (`categoryId`,`schoolYear`,`semester`,`status`) COMMENT '活动大类+学年+学期+状态组合筛选索引'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='活动';
 
 -- =============================================================================
@@ -218,7 +234,9 @@ CREATE TABLE `student_credit_record` (
                                          `userName` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '姓名(快照)',
                                          `activityId` bigint NOT NULL COMMENT '来源活动id(关联 activity.id)',
                                          `credit` decimal(5,2) NOT NULL DEFAULT '0.00' COMMENT '本次获得学分/综测分',
-                                         `creditType` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'second_class' COMMENT '分值类型：second_class-第二课堂 / comprehensive-综测 / volunteer-志愿时长',
+                                         `creditType` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'A' COMMENT '分值类型：A-A类思想品德素质 / B-B类科学文化素质 / C-C类身体心理素质 / D-D类就业创业能力 / STUDY_HOURS-学时',
+                                         `schoolYear` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '学年（发放时快照自活动，YYYY-YYYY）',
+                                         `semester` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '学期（发放时快照自活动：第一学期/第二学期）',
                                          `acquireTime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '获得时间',
                                          `remark` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '发放备注',
                                          `createTime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -227,7 +245,8 @@ CREATE TABLE `student_credit_record` (
                                          PRIMARY KEY (`id`),
                                          UNIQUE KEY `uk_user_activity_credit` (`userId`,`activityId`,`creditType`,`deleteTime`) COMMENT '同一活动同一类型对学生只发放一次，防重复计分',
                                          KEY `idx_userId` (`userId`),
-                                         KEY `idx_activityId` (`activityId`)
+                                         KEY `idx_activityId` (`activityId`),
+                                         KEY `idx_user_term` (`userId`,`schoolYear`,`semester`) COMMENT '按学生+学年+学期统计索引'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='学生学分/综测获得记录';
 
 -- =============================================================================
@@ -311,23 +330,23 @@ CREATE TABLE `operation_log` (
 --  1) 口令：生产请用 BCrypt 生成 userPassword(密文约60字符，本表 varchar(100) 已留量)。
 --     下面示例值仍是无盐 MD5(123456) 仅供演示，切换 BCrypt 后须替换应用层加密方式再上线，
 --     切勿直接沿用示例密文。
---  2) 默认管理员：账号 admin / 明文 123456  （上线前务必尽快修改密码！）
+--  2) 默认管理员：账号 admin / 明文 12345678  （上线前务必尽快修改密码！）
 -- =============================================================================
 INSERT INTO `user`
 (`id`,`userAccount`,`userPassword`,`userProfile`,`userRole`,`studentNo`,`userName`,`userCollege`,`userClass`,`userPhone`)
 VALUES
-    (1,'admin','6c0aa2794b59bad77cf493ba62c48a9b','系统管理员','admin','000000','超级管理员','信息中心','-',NULL),
-    (2,'2023010101','6c0aa2794b59bad77cf493ba62c48a9b','示例普通学生用户','user','2023010101','张同学','计算机学院','计科2301','13800000000');
+    (1,'admin','$2a$10$66nGJdEGIa.fuUauPzWmJevXGFlEVWV1Fqs8SHvX1bpXl66FNXvum','系统管理员','admin','000000','超级管理员','信息中心','-',NULL),
+    (2,'2023010101','$2a$10$66nGJdEGIa.fuUauPzWmJevXGFlEVWV1Fqs8SHvX1bpXl66FNXvum','示例普通学生用户','user','2023010101','张同学','计算机学院','计科2301','13800000000');
 ALTER TABLE `user` AUTO_INCREMENT = 3;
 
--- 活动分类字典
+-- 活动大类字典（CORE 专项 D-1：复用 activity_category 作为活动大类字典，4 项固定大类）
+-- 说明：已有库升级由 sql/patch_20261224_core_align.sql 新增 4 条并停用旧 5 条（status=0，不删行）
 INSERT INTO `activity_category` (`id`,`categoryName`,`categoryCode`,`sort`,`status`) VALUES
-                                                                                         (1,'讲座','lecture',1,1),
-                                                                                         (2,'文艺','art',2,1),
-                                                                                         (3,'体育','sports',3,1),
-                                                                                         (4,'志愿服务','volunteer',4,1),
-                                                                                         (5,'竞赛','competition',5,1);
-ALTER TABLE `activity_category` AUTO_INCREMENT = 6;
+                                                                                         (1,'社会实践活动','social_practice',1,1),
+                                                                                         (2,'社团活动','club',2,1),
+                                                                                         (3,'素质教育活动','quality_education',3,1),
+                                                                                         (4,'劳动教育活动','labor_education',4,1);
+ALTER TABLE `activity_category` AUTO_INCREMENT = 5;
 
 -- 示例活动（引用 categoryId；生产如无需演示数据可删除本段）
 INSERT INTO `activity`

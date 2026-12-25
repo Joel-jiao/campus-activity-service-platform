@@ -22,8 +22,8 @@ public class CreditGrantRequest implements Serializable {
     private Long activityId;
 
     /**
-     * 学分类型（必填）：second_class-第二课堂 / comprehensive-综测 / volunteer-志愿时长，
-     * 必须命中 CreditTypeEnum，否则 40000
+     * 分值类型（可空；CORE D-10）：以活动 activityAttr 为准；
+     * 非空时必须命中 CreditTypeEnum（A/B/C/D/STUDY_HOURS）且与活动 activityAttr 一致，否则 40000
      */
     private String creditType;
 
