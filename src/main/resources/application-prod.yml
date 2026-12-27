@@ -18,11 +18,6 @@ spring:
     port: ${REDIS_PORT:6379}
     timeout: 5000
     password: ${REDIS_PASSWORD:}
-  # Elasticsearch 配置
-  elasticsearch:
-    uris: ${CASP_ES_URIS:http://localhost:9200}
-    username: ${CASP_ES_USERNAME:}
-    password: ${CASP_ES_PASSWORD:}
 mybatis-plus:
   configuration:
     # 生产环境关闭日志

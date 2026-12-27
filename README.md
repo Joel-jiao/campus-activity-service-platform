@@ -36,7 +36,7 @@ java -jar target/springboot-init-0.0.1-SNAPSHOT.jar
 
 > SEC-10 手机号落库加密：`user.userPhone` 落库为 AES-256-GCM 密文（格式 `v1:` + Base64(12B IV ‖ 密文 ‖ 16B tag)，11 位手机号密文 55 字符），列宽经单独 DDL 评审扩为 `varchar(128)`（增量补丁 `sql/patch_20261224_user_phone_encrypt.sql`，回滚 `sql/rollback_20261224_user_phone_encrypt.sql`；执行前必须先 mysqldump 备份，禁止执行 `sql/create_table.sql`）。生产必须注入 `CASP_PHONE_KEY`（Base64 编码 32 字节密钥，缺省/占位符/非法格式启动期 fail-fast）；密钥轮换期额外注入 `CASP_PHONE_KEY_OLD` 用于解密旧密文，新写入始终使用当前 `key`。存量明文回填/轮换/回滚通过启动参数 `--casp.phone-crypto.migration-mode=encrypt|rotate|decrypt`（默认 `none` 不执行）完成；发布顺序：备份 → 执行扩列补丁 → 注入密钥 → 部署新包 → `encrypt` 回填 → 校验无明文；回滚顺序：`decrypt` 回填明文 → 部署旧包 → 按需执行收窄列回滚补丁。本地 dev 未注入时回落仅限本地开发的默认密钥，生产由守卫拒绝无密钥启动；密钥、密文与手机号不写入日志/证据。
 
-生产环境凭据均通过环境变量注入（数据库、Redis、COS、签到码密钥、Knife4j、微信小程序、手机号加密密钥 `CASP_PHONE_KEY`/`CASP_PHONE_KEY_OLD` 等），缺失时启动 fail-fast，详见 `target/fx-http/F6-release-checklist.md` 与 `plan.md`。
+生产环境凭据均通过环境变量注入（数据库、Redis、COS、签到码密钥、Knife4j、微信小程序、手机号加密密钥 `CASP_PHONE_KEY`/`CASP_PHONE_KEY_OLD` 等），缺失时启动 fail-fast，详见 `doc/release/release-checklist.md` 与 `plan.md`（`target/fx-http/F6-release-checklist.md` 为历史证据副本，位于被忽略的 `target/` 目录）。
 
 > 本地 Redis 只在仓库目录之外启动（例如工作目录 `C:\Users\joel\redis\bin`），并关闭 RDB 快照（`save ""`）；禁止在仓库根目录启动 Redis，避免 `dump.rdb` 落入版本库（SEC-03）。
 
@@ -47,6 +47,7 @@ npm install
 npm run dev:h5          # H5 开发
 npm run dev:mp-weixin   # 微信小程序开发（需微信开发者工具）
 npm run type-check
+npm run test            # Vitest 单元测试（tests/unit）
 npm run build:h5
 npm run build:mp-weixin
 npm run gen:api         # 由后端 /api/v2/api-docs 重新生成接口类型
@@ -69,7 +70,8 @@ npm run gen:api         # 由后端 /api/v2/api-docs 重新生成接口类型
 - 总体方案与进度看板：[plan.md](plan.md)
 - 前端开发文档（接口事实、鉴权、生成器、页面口径）：[doc/2026-12-18/前端开发文档.md](doc/2026-12-18/前端开发文档.md)
 - 阶段交付记录：`doc/<yyyy-MM-dd>/`（命名 `<阶段>-<主题>-<HH-mm-ss>-{plan,task,build}.md`）
-- 上线检查单与发布回滚记录：`target/fx-http/F6-release-checklist.md`、`target/fx-http/F6-release-rollback-record.md`
+- 上线检查单（受版本管理、当前唯一有效）：[doc/release/release-checklist.md](doc/release/release-checklist.md)；历史 F6 检查单与发布回滚记录位于 `target/fx-http/`（本地证据，不入库）
+- 证据归档索引：[doc/evidence/INDEX.md](doc/evidence/INDEX.md)；归档脚本 `scripts/archive-evidence.ps1`（默认输出到仓库外 `d:\Code\campus-activity-service-platform-evidence\<yyyyMMdd-HHmmss>`，敏感命中文件剔除并登记，不提交 Git）
 
 ## 项目约束
 

@@ -39,12 +39,7 @@ public class WxMiniConfig {
                                    Environment environment) {
         boolean prodProfile = Arrays.stream(environment.getActiveProfiles())
                 .anyMatch(profile -> "prod".equalsIgnoreCase(profile));
-        if (prodProfile && (StringUtils.isBlank(environment.getProperty("CASP_DB_URL"))
-                || StringUtils.isBlank(environment.getProperty("CASP_DB_USERNAME"))
-                || StringUtils.isBlank(environment.getProperty("CASP_DB_PASSWORD")))) {
-            // 占位符未解析不会阻止 Spring Boot 启动，这里对生产数据库环境变量做启动期 fail-fast（R9 DV-R9-02）
-            throw new IllegalStateException("生产环境必须配置数据库环境变量 CASP_DB_URL/CASP_DB_USERNAME/CASP_DB_PASSWORD");
-        }
+        // 生产数据库环境变量 fail-fast 已抽离至 ProdStartupGuard（ENG-03），此处仅保留小程序专属校验
         if (prodProfile && wxMiniProperties.isStubEnabled()) {
             throw new IllegalStateException("生产环境禁止启用微信测试桩");
         }
