@@ -18,7 +18,7 @@ public class UserBanRequest implements Serializable {
     private Long id;
 
     /**
-     * true=封禁（userRole 置 ban），false=解封（userRole 置 user）
+     * true=封禁（userRole 置 ban），false=解封（userRole 回落 user）；角色调整写审计日志
      */
     private Boolean banned;
 

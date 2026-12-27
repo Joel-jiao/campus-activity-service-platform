@@ -305,7 +305,7 @@ public class ActivitySignUpServiceImpl
         Activity activity = activityMapper.selectById(signUp.getActivityId());
         ThrowUtils.throwIf(activity == null, ErrorCode.NOT_FOUND_ERROR, "报名所属活动不存在或已删除");
 
-        // 行级权限：活动发起人或管理员（不用 @AuthCheck(admin)，普通学生越权得到 40310）
+        // 行级权限：活动发起人或管理员（端点白名单为 HOST，普通学生越权得到 40310）
         boolean privileged = userService.isAdmin(loginUser)
                 || loginUser.getId().equals(activity.getOrganizerId());
         ThrowUtils.throwIf(!privileged, ErrorCode.NOT_OWNER_ERROR, "无权审核该活动的报名");

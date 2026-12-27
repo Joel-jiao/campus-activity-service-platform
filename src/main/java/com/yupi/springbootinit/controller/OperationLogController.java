@@ -1,11 +1,9 @@
 package com.yupi.springbootinit.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.yupi.springbootinit.annotation.AuthCheck;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.ErrorCode;
 import com.yupi.springbootinit.common.ResultUtils;
-import com.yupi.springbootinit.constant.UserConstant;
 import com.yupi.springbootinit.exception.ThrowUtils;
 import com.yupi.springbootinit.model.dto.operationlog.OperationLogQueryRequest;
 import com.yupi.springbootinit.model.entity.OperationLog;
@@ -41,7 +39,6 @@ public class OperationLogController {
      * @return 日志分页
      */
     @PostMapping("/list/page")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Page<OperationLog>> listOperationLogByPage(
             @RequestBody OperationLogQueryRequest operationLogQueryRequest) {
         ThrowUtils.throwIf(operationLogQueryRequest == null, ErrorCode.PARAMS_ERROR, "请求参数为空");

@@ -6,6 +6,7 @@ import com.yupi.springbootinit.common.AuditRequest;
 import com.yupi.springbootinit.model.dto.activity.ActivityAddRequest;
 import com.yupi.springbootinit.model.dto.activity.ActivityEditRequest;
 import com.yupi.springbootinit.model.dto.activity.ActivityQueryRequest;
+import com.yupi.springbootinit.model.dto.activity.ActivityShelfRequest;
 import com.yupi.springbootinit.model.entity.Activity;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.ActivityStatisticsVO;
@@ -99,6 +100,15 @@ public interface ActivityService extends IService<Activity> {
      * @return 是否成功
      */
     Boolean cancelActivity(Long id, User operator);
+
+    /**
+     * 活动上下架（发起人或管理员）：下架 1→5（提交后通知有效报名人）；上架 5→0 待审核（须管理员审核通过后公开）
+     *
+     * @param request  上下架请求（活动 id + onShelf）
+     * @param operator 当前操作人
+     * @return 是否成功
+     */
+    Boolean shelfActivity(ActivityShelfRequest request, User operator);
 
     /**
      * 活动实时报名统计（仅发起人/管理员）

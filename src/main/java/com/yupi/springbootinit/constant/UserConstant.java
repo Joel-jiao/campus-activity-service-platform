@@ -21,6 +21,11 @@ public interface UserConstant {
     String DEFAULT_ROLE = "user";
 
     /**
+     * 活动发起人角色
+     */
+    String HOST_ROLE = "host";
+
+    /**
      * 管理员角色
      */
     String ADMIN_ROLE = "admin";

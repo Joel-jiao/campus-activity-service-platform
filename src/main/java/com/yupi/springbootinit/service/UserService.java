@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.yupi.springbootinit.model.dto.user.UserQueryRequest;
 import com.yupi.springbootinit.model.dto.user.UserUpdateMyRequest;
+import com.yupi.springbootinit.model.dto.user.UserUpdateRequest;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.LoginUserVO;
 import com.yupi.springbootinit.model.vo.UserVO;
@@ -54,6 +55,17 @@ public interface UserService extends IService<User> {
      * @return 当前登录用户，未登录时返回 null
      */
     User getLoginUserPermitNull(HttpServletRequest request);
+
+    /**
+     * 仅解析登录态（供全局角色权限中间件使用）
+     * <p>
+     * 双通道：token 优先、session 兜底（不创建新会话）；不调用封禁校验、不抛 40100，
+     * 角色合法性/封禁判定由 {@code RoleAccessInterceptor} 统一完成。Redis 故障时抛 50000。
+     *
+     * @param request 当前请求
+     * @return 当前登录用户；未登录返回 null
+     */
+    User getAuthUserPermitNull(HttpServletRequest request);
 
     /**
      * 是否为管理员
@@ -141,13 +153,45 @@ public interface UserService extends IService<User> {
     boolean resetPassword(Long userId, String rawPassword);
 
     /**
-     * 管理员封禁或解封用户
+     * 管理员封禁或解封用户（兼容旧签名，无操作人信息）
      *
      * @param userId 目标用户 id
      * @param banned true=封禁，false=解封
      * @return 是否成功
      */
     boolean updateUserBan(Long userId, boolean banned);
+
+    /**
+     * 管理员封禁或解封用户（记录操作人并写角色变更审计日志）
+     *
+     * @param userId   目标用户 id
+     * @param banned   true=封禁（置 ban），false=解封（回落 user）
+     * @param operator 操作人（可为 null，兼容非 Web 调用）
+     * @return 是否成功
+     */
+    boolean updateUserBan(Long userId, boolean banned, User operator);
+
+    /**
+     * 统一角色变更入口（白名单校验 + 护栏 + 条件更新 CAS + 同事务审计日志）
+     * <p>
+     * 护栏：非法角色 40000；禁止修改自己角色 40000；禁止修改超级管理员（id=1）角色 40000；
+     * 旧角色与目标角色相同为 no-op 不写日志；置 ban 时吊销 token 与小程序会话。
+     *
+     * @param targetUserId 目标用户 id
+     * @param targetRole   目标角色（user/host/admin/ban）
+     * @param operator     操作人（可为 null）
+     * @return 是否成功
+     */
+    boolean updateUserRole(Long targetUserId, String targetRole, User operator);
+
+    /**
+     * 管理员更新用户（非角色字段按非 null 更新；携带 userRole 时走统一角色变更）
+     *
+     * @param request  更新用户请求
+     * @param operator 操作人
+     * @return 是否成功
+     */
+    boolean adminUpdateUser(UserUpdateRequest request, User operator);
 
     /**
      * 更新当前登录用户个人信息（SEC-06：字段格式/长度校验，null 字段不更新）

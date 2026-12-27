@@ -111,7 +111,7 @@ public class Activity implements Serializable {
     private Integer needAudit;
 
     /**
-     * 活动状态：0-待审核 1-已通过 2-进行中 3-已结束 4-已驳回 5-已取消
+     * 活动状态：0-待审核 1-已通过 2-进行中 3-已结束 4-已驳回 5-已取消/已下架
      */
     private Integer status;
 

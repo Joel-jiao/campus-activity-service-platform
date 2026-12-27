@@ -80,6 +80,8 @@ export function userRoleText(role?: string): string {
   switch (role) {
     case 'user':
       return '用户'
+    case 'host':
+      return '活动发起人'
     case 'admin':
       return '管理员'
     case 'ban':

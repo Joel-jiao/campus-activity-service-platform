@@ -36,7 +36,9 @@ export function request<T>(options: RequestOptions): Promise<T> {
       },
       success: (res) => {
         const body = res.data as unknown as Partial<BaseResponse<T>> | undefined
-        if (res.statusCode !== 200 || !body || typeof body.code !== 'number') {
+        // 角色权限中间件返回 HTTP 403/401 + 业务信封（code=40300/40100），仍按业务码解析
+        const acceptedStatus = res.statusCode === 200 || res.statusCode === 401 || res.statusCode === 403
+        if (!acceptedStatus || !body || typeof body.code !== 'number') {
           reject(new ApiError(-1, `网络或响应异常（HTTP ${res.statusCode}）`))
           return
         }

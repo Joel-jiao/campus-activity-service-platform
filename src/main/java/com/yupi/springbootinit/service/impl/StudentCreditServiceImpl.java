@@ -177,7 +177,7 @@ public class StudentCreditServiceImpl
         ThrowUtils.throwIf(lockedActivity == null,
                 ErrorCode.NOT_FOUND_ERROR, "活动不存在或已删除");
 
-        // 4. 行级权限：活动发起人或管理员（grant 不加 @AuthCheck，保证发起人可用；越权 40310）
+        // 4. 行级权限：活动发起人或管理员（grant 由 HOST 白名单放行；越权 40310）
         boolean privileged = userService.isAdmin(loginUser)
                 || loginUser.getId().equals(lockedActivity.getOrganizerId());
         ThrowUtils.throwIf(!privileged,

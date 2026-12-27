@@ -123,8 +123,8 @@ import { successToast } from '@/utils/notify'
 import {stripEmptyParams, userRoleText, withConcurrentRetry, showTip} from '@/utils/format'
 
 const RESERVED_IDS = ['1', '2', '4', '5']
-const roleLabels = ['全部角色', '用户', '管理员', '已封禁']
-const ROLE_VALUES: Array<string | undefined> = [undefined, 'user', 'admin', 'ban']
+const roleLabels = ['全部角色', '用户', '活动发起人', '管理员', '已封禁']
+const ROLE_VALUES: Array<string | undefined> = [undefined, 'user', 'host', 'admin', 'ban']
 
 const message = useMessage()
 const ready = ref(false)
@@ -154,8 +154,12 @@ const resetTarget = ref<UserVO | null>(null)
 const resetPasswordValue = ref('')
 const resetting = ref(false)
 
-const formRoleLabels = computed(() => (formMode.value === 'add' ? ['用户', '管理员'] : ['用户', '管理员', '已封禁']))
-const formRoleValues = computed(() => (formMode.value === 'add' ? ['user', 'admin'] : ['user', 'admin', 'ban']))
+const formRoleLabels = computed(() => (formMode.value === 'add'
+  ? ['用户', '活动发起人', '管理员']
+  : ['用户', '活动发起人', '管理员', '已封禁']))
+const formRoleValues = computed(() => (formMode.value === 'add'
+  ? ['user', 'host', 'admin']
+  : ['user', 'host', 'admin', 'ban']))
 const formRoleIndex = computed(() => {
   const idx = formRoleValues.value.findIndex((v) => v === form.userRole)
   return idx >= 0 ? idx : 0

@@ -3,7 +3,9 @@ package com.yupi.springbootinit.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yupi.springbootinit.aop.LoginTokenInterceptor;
 import com.yupi.springbootinit.cache.LoginAttemptManager;
 import com.yupi.springbootinit.cache.LoginTokenManager;
@@ -16,10 +18,13 @@ import com.yupi.springbootinit.mapper.UserMapper;
 import com.yupi.springbootinit.model.context.UserContext;
 import com.yupi.springbootinit.model.dto.user.UserQueryRequest;
 import com.yupi.springbootinit.model.dto.user.UserUpdateMyRequest;
+import com.yupi.springbootinit.model.dto.user.UserUpdateRequest;
+import com.yupi.springbootinit.model.entity.OperationLog;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.enums.UserRoleEnum;
 import com.yupi.springbootinit.model.vo.LoginUserVO;
 import com.yupi.springbootinit.model.vo.UserVO;
+import com.yupi.springbootinit.service.OperationLogService;
 import com.yupi.springbootinit.service.UserService;
 import com.yupi.springbootinit.utils.NetUtils;
 import com.yupi.springbootinit.utils.SqlUtils;
@@ -28,13 +33,20 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpSession;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -96,6 +108,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Resource
     private LoginAttemptManager loginAttemptManager;
 
+    @Resource
+    private OperationLogService operationLogService;
+
+    /**
+     * 角色变更日志 JSON 序列化（独立实例，不依赖 MVC 配置）
+     */
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
     @Override
     public long userRegister(String userAccount, String userPassword, String checkPassword) {
         // 1. 校验
@@ -122,10 +142,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             }
             // 2. 加密
             String encryptPassword = passwordEncoder.encode(userPassword);
-            // 3. 插入数据
+            // 3. 插入数据（注册固定为普通用户角色，不依赖库默认值）
             User user = new User();
             user.setUserAccount(userAccount);
             user.setUserPassword(encryptPassword);
+            user.setUserRole(UserRoleEnum.USER.getValue());
             boolean saveResult = this.save(user);
             if (!saveResult) {
                 throw new BusinessException(ErrorCode.SYSTEM_ERROR, "注册失败，数据库错误");
@@ -261,6 +282,45 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     /**
+     * 仅解析登录态（供全局角色权限中间件使用）
+     * <p>
+     * token 通道优先（{@link UserContext} 或 X-Login-Token），session 通道兜底（不创建新会话）；
+     * 不做封禁校验、不抛 40100，角色合法性与封禁判定由中间件统一完成。
+     *
+     * @param request 当前请求
+     * @return 当前登录用户；未登录返回 null
+     */
+    @Override
+    public User getAuthUserPermitNull(HttpServletRequest request) {
+        Long tokenUserId = UserContext.getUserId();
+        if (tokenUserId == null) {
+            try {
+                tokenUserId = loginTokenManager.getUserId(
+                        request.getHeader(LoginTokenInterceptor.LOGIN_TOKEN_HEADER));
+            } catch (Exception e) {
+                log.error("login token channel unavailable: {}", e.getMessage());
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "登录服务暂不可用，请稍后重试");
+            }
+        }
+        if (tokenUserId != null) {
+            return this.getById(tokenUserId);
+        }
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return null;
+        }
+        Object userObj = session.getAttribute(USER_LOGIN_STATE);
+        if (!(userObj instanceof User)) {
+            return null;
+        }
+        User sessionUser = (User) userObj;
+        if (sessionUser.getId() == null) {
+            return null;
+        }
+        return this.getById(sessionUser.getId());
+    }
+
+    /**
      * token 通道：拦截器已解析时直接复用 {@link UserContext}，避免重复访问 Redis
      *
      * @param request 请求
@@ -309,7 +369,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     /**
-     * 登录态可用性校验：token 通道不经过 {@code @AuthCheck}，封禁必须在取用户时拦截
+     * 登录态可用性校验：控制器接口的 token 通道封禁由全局角色权限中间件统一拦截，此处兜底
      *
      * @param user 用户
      */
@@ -465,30 +525,148 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public boolean updateUserBan(Long userId, boolean banned) {
-        if (userId == null || userId <= 0) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户 id 非法");
-        }
+        return updateUserBan(userId, banned, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updateUserBan(Long userId, boolean banned, User operator) {
+        ThrowUtils.throwIf(userId == null || userId <= 0, ErrorCode.PARAMS_ERROR, "用户 id 非法");
         User existUser = this.getById(userId);
-        if (existUser == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "用户不存在");
+        ThrowUtils.throwIf(existUser == null, ErrorCode.NOT_FOUND_ERROR, "用户不存在");
+        ThrowUtils.throwIf(Long.valueOf(1L).equals(userId), ErrorCode.PARAMS_ERROR, "不能封禁超级管理员账号");
+        ThrowUtils.throwIf(UserRoleEnum.ADMIN.getValue().equals(existUser.getUserRole()),
+                ErrorCode.OPERATION_ERROR, "不能封禁管理员账号");
+        boolean result = updateUserRole(userId,
+                banned ? UserRoleEnum.BAN.getValue() : UserRoleEnum.USER.getValue(), operator);
+        log.info("user ban state changed, userId = {}, banned = {}", userId, banned);
+        return result;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updateUserRole(Long targetUserId, String targetRole, User operator) {
+        ThrowUtils.throwIf(targetUserId == null || targetUserId <= 0, ErrorCode.PARAMS_ERROR, "用户 id 非法");
+        ThrowUtils.throwIf(!UserRoleEnum.isValidValue(targetRole), ErrorCode.PARAMS_ERROR,
+                "非法角色，仅支持 user/host/admin/ban");
+        User targetUser = this.getById(targetUserId);
+        ThrowUtils.throwIf(targetUser == null, ErrorCode.NOT_FOUND_ERROR, "用户不存在");
+        // 护栏：不能修改自己的角色，不能修改超级管理员（id=1）角色，保证系统始终有管理员
+        ThrowUtils.throwIf(operator != null && operator.getId() != null
+                && operator.getId().equals(targetUserId), ErrorCode.PARAMS_ERROR, "不能修改自己的角色");
+        ThrowUtils.throwIf(Long.valueOf(1L).equals(targetUserId), ErrorCode.PARAMS_ERROR, "不能修改超级管理员角色");
+
+        String oldRole = targetUser.getUserRole();
+        if (targetRole.equals(oldRole)) {
+            // 无变化：no-op，不写日志
+            return true;
         }
-        if (UserRoleEnum.ADMIN.getValue().equals(existUser.getUserRole())) {
-            throw new BusinessException(ErrorCode.OPERATION_ERROR, "不能封禁管理员账号");
-        }
-        User updateUser = new User();
-        updateUser.setId(userId);
-        updateUser.setUserRole(banned ? UserRoleEnum.BAN.getValue() : UserRoleEnum.USER.getValue());
-        boolean result = this.updateById(updateUser);
-        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "更新封禁状态失败");
-        // TD-14：封禁后立即吊销该用户最新 token 及小程序会话
-        if (banned) {
-            String revokedToken = loginTokenManager.revokeByUserId(userId);
+        // 条件更新 CAS：仅当库中角色仍为旧角色且未删除时生效，避免并发覆盖
+        UpdateWrapper<User> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.eq("id", targetUserId)
+                .eq("userRole", oldRole)
+                .isNull("deleteTime")
+                .set("userRole", targetRole)
+                .setSql("updateTime = NOW()");
+        int rows = this.baseMapper.update(null, updateWrapper);
+        ThrowUtils.throwIf(rows == 0, ErrorCode.CONCURRENT_ERROR, "角色已被并发修改，请刷新后重试");
+
+        // 与角色 CAS 同一事务写审计日志：日志写失败整体回滚（保证有变更必有日志）
+        saveRoleChangeLog(targetUser, oldRole, targetRole, operator);
+
+        // TD-14：目标角色为封禁时立即吊销该用户最新 token 及小程序会话
+        if (UserRoleEnum.BAN.getValue().equals(targetRole)) {
+            String revokedToken = loginTokenManager.revokeByUserId(targetUserId);
             if (StringUtils.isNotBlank(revokedToken)) {
                 wxSessionCache.remove(revokedToken);
             }
         }
-        log.info("user ban state changed, userId = {}, banned = {}", userId, banned);
+        log.info("user role changed, targetUserId = {}, oldRole = {}, newRole = {}",
+                targetUserId, oldRole, targetRole);
         return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean adminUpdateUser(UserUpdateRequest request, User operator) {
+        ThrowUtils.throwIf(request == null || request.getId() == null || request.getId() <= 0,
+                ErrorCode.PARAMS_ERROR, "用户 id 非法");
+        User existUser = this.getById(request.getId());
+        ThrowUtils.throwIf(existUser == null, ErrorCode.NOT_FOUND_ERROR, "用户不存在");
+        // 非角色字段按非 null 更新（沿用 updateById 语义，不整体覆盖 userRole）
+        boolean hasNonRoleField = request.getUserName() != null || request.getUserAvatar() != null
+                || request.getUserProfile() != null || request.getStudentNo() != null
+                || request.getUserCollege() != null || request.getUserClass() != null
+                || request.getUserPhone() != null;
+        if (hasNonRoleField) {
+            User updateUser = new User();
+            updateUser.setId(request.getId());
+            updateUser.setUserName(request.getUserName());
+            updateUser.setUserAvatar(request.getUserAvatar());
+            updateUser.setUserProfile(request.getUserProfile());
+            updateUser.setStudentNo(request.getStudentNo());
+            updateUser.setUserCollege(request.getUserCollege());
+            updateUser.setUserClass(request.getUserClass());
+            updateUser.setUserPhone(request.getUserPhone());
+            boolean result = this.updateById(updateUser);
+            ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "更新用户失败");
+        }
+        if (request.getUserRole() != null) {
+            updateUserRole(request.getId(), request.getUserRole(), operator);
+        }
+        return true;
+    }
+
+    /**
+     * 写角色变更审计日志（operation_log，与调用方同一事务；写入失败抛异常触发整体回滚）
+     */
+    private void saveRoleChangeLog(User targetUser, String oldRole, String newRole, User operator) {
+        String targetAccount = StringUtils.defaultIfBlank(targetUser.getUserAccount(), targetUser.getUserName());
+        HttpServletRequest request = currentRequest();
+        OperationLog logEntity = new OperationLog();
+        logEntity.setUserId(operator == null ? null : operator.getId());
+        logEntity.setUserName(operator == null ? null
+                : StringUtils.defaultIfBlank(operator.getUserAccount(), operator.getUserName()));
+        logEntity.setOperationType("UPDATE");
+        logEntity.setModule("user");
+        logEntity.setTargetId(String.valueOf(targetUser.getId()));
+        logEntity.setDescription("角色变更：" + targetAccount + " 原角色=" + oldRole + "，目标角色=" + newRole);
+        logEntity.setRequestMethod(request == null ? null : request.getMethod());
+        logEntity.setRequestUrl(request == null ? null : request.getRequestURI());
+        logEntity.setRequestParam(buildRoleChangeRequestParam(targetUser.getId(), targetAccount, oldRole, newRole));
+        logEntity.setIpAddress(request == null ? null : NetUtils.getIpAddress(request));
+        logEntity.setStatus(1);
+        logEntity.setCostTime(0L);
+        boolean saved = operationLogService.saveOperationLog(logEntity);
+        ThrowUtils.throwIf(!saved, ErrorCode.OPERATION_ERROR, "角色变更日志写入失败");
+    }
+
+    /**
+     * 组装角色变更日志 requestParam（无敏感字段）
+     */
+    private String buildRoleChangeRequestParam(Long targetUserId, String targetAccount,
+                                               String oldRole, String newRole) {
+        Map<String, Object> param = new LinkedHashMap<>();
+        param.put("targetUserId", targetUserId);
+        param.put("targetAccount", targetAccount);
+        param.put("oldRole", oldRole);
+        param.put("newRole", newRole);
+        try {
+            return objectMapper.writeValueAsString(param);
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "角色变更日志序列化失败");
+        }
+    }
+
+    /**
+     * 获取当前 HTTP 请求（非 Web 上下文返回 null）
+     */
+    private HttpServletRequest currentRequest() {
+        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+        if (attributes instanceof ServletRequestAttributes) {
+            return ((ServletRequestAttributes) attributes).getRequest();
+        }
+        return null;
     }
 
     @Override

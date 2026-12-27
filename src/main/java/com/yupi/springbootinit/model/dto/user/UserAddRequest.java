@@ -29,7 +29,7 @@ public class UserAddRequest implements Serializable {
     private String userAvatar;
 
     /**
-     * 用户角色: user, admin
+     * 用户角色：user/host/admin/ban（为空默认 user，应用层白名单校验）
      */
     private String userRole;
 

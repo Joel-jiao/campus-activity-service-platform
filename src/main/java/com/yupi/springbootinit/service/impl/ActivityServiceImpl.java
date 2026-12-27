@@ -16,6 +16,7 @@ import com.yupi.springbootinit.mapper.ActivitySignUpMapper;
 import com.yupi.springbootinit.model.dto.activity.ActivityAddRequest;
 import com.yupi.springbootinit.model.dto.activity.ActivityEditRequest;
 import com.yupi.springbootinit.model.dto.activity.ActivityQueryRequest;
+import com.yupi.springbootinit.model.dto.activity.ActivityShelfRequest;
 import com.yupi.springbootinit.model.entity.Activity;
 import com.yupi.springbootinit.model.entity.ActivityCategory;
 import com.yupi.springbootinit.model.entity.ActivitySignUp;
@@ -712,6 +713,68 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
                 log.error("活动取消-发起人通知失败，activityId={}, organizerId={}", id, organizerId, e);
             }
         });
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean shelfActivity(ActivityShelfRequest request, User operator) {
+        ThrowUtils.throwIf(request == null || request.getId() == null || request.getId() <= 0
+                || request.getOnShelf() == null, ErrorCode.PARAMS_ERROR, "活动上下架参数非法");
+        ThrowUtils.throwIf(operator == null || operator.getId() == null,
+                ErrorCode.NOT_LOGIN_ERROR, "登录状态已失效，请重新登录");
+        Long id = request.getId();
+        Activity activity = this.getById(id);
+        ThrowUtils.throwIf(activity == null, ErrorCode.NOT_FOUND_ERROR, "活动不存在或已删除");
+        checkOwnerOrAdmin(activity, operator);
+        if (!request.getOnShelf()) {
+            // 下架：仅已通过（报名中）活动可下架，1→5
+            ThrowUtils.throwIf(!ActivityStatusEnum.AUDIT_PASS.getValue().equals(activity.getStatus()),
+                    ErrorCode.ACTIVITY_STATUS_ERROR, "仅已审核通过（报名中）的活动可以下架");
+            // 事务内先取有效报名人快照（C8 口径），提交后据此批量通知（与取消活动同口径）
+            List<ActivitySignUp> effectiveSignUps = activitySignUpMapper.selectList(
+                    new QueryWrapper<ActivitySignUp>()
+                            .select("userId")
+                            .eq("activityId", id)
+                            .in("status", ActivityConstant.EFFECTIVE_SIGN_UP_STATUSES));
+            List<Long> recipientIds = effectiveSignUps.stream()
+                    .map(ActivitySignUp::getUserId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+            UpdateWrapper<Activity> updateWrapper = new UpdateWrapper<>();
+            updateWrapper.eq("id", id)
+                    .eq("status", ActivityStatusEnum.AUDIT_PASS.getValue())
+                    .isNull("deleteTime")
+                    .set("status", ActivityStatusEnum.CANCELED.getValue())
+                    .setSql("updateTime = NOW()");
+            int rows = this.baseMapper.update(null, updateWrapper);
+            ThrowUtils.throwIf(rows == 0, ErrorCode.ACTIVITY_STATUS_ERROR, "活动状态已变化，请刷新后重试");
+            final String activityTitle = activity.getActivityTitle();
+            registerAfterCommit(() -> {
+                try {
+                    if (!recipientIds.isEmpty()) {
+                        notificationService.sendBatch(recipientIds, "活动取消通知",
+                                "您报名的活动《" + activityTitle + "》已被取消。",
+                                NotifyTypeEnum.ACTIVITY.getValue(), "activity", id);
+                    }
+                } catch (Exception e) {
+                    log.error("活动下架-报名人批量通知失败，activityId={}", id, e);
+                }
+            });
+            return true;
+        }
+        // 上架：仅已取消/已下架活动可上架，5→0 进入待审核（保留历史审核痕迹，须管理员审核 0→1 后才公开可见）
+        ThrowUtils.throwIf(!ActivityStatusEnum.CANCELED.getValue().equals(activity.getStatus()),
+                ErrorCode.ACTIVITY_STATUS_ERROR, "仅已取消/已下架的活动可以上架");
+        UpdateWrapper<Activity> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.eq("id", id)
+                .eq("status", ActivityStatusEnum.CANCELED.getValue())
+                .isNull("deleteTime")
+                .set("status", ActivityStatusEnum.WAIT_AUDIT.getValue())
+                .setSql("updateTime = NOW()");
+        int rows = this.baseMapper.update(null, updateWrapper);
+        ThrowUtils.throwIf(rows == 0, ErrorCode.ACTIVITY_STATUS_ERROR, "活动状态已变化，请刷新后重试");
         return true;
     }
 

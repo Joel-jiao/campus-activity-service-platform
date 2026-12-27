@@ -1,13 +1,11 @@
 package com.yupi.springbootinit.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.yupi.springbootinit.annotation.AuthCheck;
 import com.yupi.springbootinit.annotation.OperationLog;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.DeleteRequest;
 import com.yupi.springbootinit.common.ErrorCode;
 import com.yupi.springbootinit.common.ResultUtils;
-import com.yupi.springbootinit.constant.UserConstant;
 import com.yupi.springbootinit.exception.BusinessException;
 import com.yupi.springbootinit.exception.ThrowUtils;
 import com.yupi.springbootinit.model.dto.category.CategoryAddRequest;
@@ -63,7 +61,6 @@ public class ActivityCategoryController {
      * @return 分类实体分页
      */
     @PostMapping("/list/page")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Page<ActivityCategory>> listCategoryByPage(
             @RequestBody CategoryQueryRequest categoryQueryRequest) {
         ThrowUtils.throwIf(categoryQueryRequest == null, ErrorCode.PARAMS_ERROR, "请求参数为空");
@@ -81,7 +78,6 @@ public class ActivityCategoryController {
      * @return 新分类 id
      */
     @PostMapping("/add")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "category", operationType = "CREATE", description = "新增活动分类")
     public BaseResponse<Long> addCategory(@RequestBody CategoryAddRequest categoryAddRequest) {
         if (categoryAddRequest == null) {
@@ -97,7 +93,6 @@ public class ActivityCategoryController {
      * @return 是否成功
      */
     @PostMapping("/update")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "category", operationType = "UPDATE", description = "修改活动分类")
     public BaseResponse<Boolean> updateCategory(@RequestBody CategoryUpdateRequest categoryUpdateRequest) {
         if (categoryUpdateRequest == null || categoryUpdateRequest.getId() == null) {
@@ -113,7 +108,6 @@ public class ActivityCategoryController {
      * @return 是否成功
      */
     @PostMapping("/delete")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "category", operationType = "DELETE", description = "删除活动分类")
     public BaseResponse<Boolean> deleteCategory(@RequestBody DeleteRequest deleteRequest) {
         if (deleteRequest == null || deleteRequest.getId() == null || deleteRequest.getId() <= 0) {

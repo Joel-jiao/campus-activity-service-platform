@@ -1,13 +1,11 @@
 package com.yupi.springbootinit.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.yupi.springbootinit.annotation.AuthCheck;
 import com.yupi.springbootinit.annotation.OperationLog;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.DeleteRequest;
 import com.yupi.springbootinit.common.IdRequest;
 import com.yupi.springbootinit.common.ResultUtils;
-import com.yupi.springbootinit.constant.UserConstant;
 import com.yupi.springbootinit.model.dto.notification.NotificationQueryRequest;
 import com.yupi.springbootinit.model.dto.notification.NotificationSendRequest;
 import com.yupi.springbootinit.model.entity.User;
@@ -28,11 +26,11 @@ import javax.servlet.http.HttpServletRequest;
  * 站内通知接口（M7 / G7）：我的分页、未读数、单读、全部已读、删除、管理员群发，共 6 个端点。
  * <p>
  * 路径与归档权威契约 plan-backend.md §5.2.7、M7 模块表严格一致（统一 context-path /api）。
- * 鉴权分工（R6 D-3）：
+ * 鉴权分工（RBAC 中间件白名单接管）：
  * <ul>
  *     <li>前 5 个端点仅登录即可，Service 强制资源归属本人，越权返回 40310；</li>
- *     <li>/send 加 {@link AuthCheck} 管理员角色，普通用户得到 40101；</li>
- *     <li>匿名访问任意端点由登录解析/拦截器统一返回 40100；</li>
+ *     <li>/send 为 ADMIN 策略，非管理员访问返回 HTTP 403 + 40300；</li>
+ *     <li>匿名访问任意端点由中间件统一返回 HTTP 200 + 40100；</li>
  *     <li>/read/all 不声明 @RequestBody，规避零字节 POST body 触发消息转换异常（R6 D-3）。</li>
  * </ul>
  *
@@ -122,14 +120,13 @@ public class NotificationController {
     }
 
     /**
-     * 管理员群发站内通知（普通用户访问由 @AuthCheck 拦截为 40101）
+     * 管理员群发站内通知（非管理员由全局角色中间件拦截为 403/40300）
      *
      * @param sendRequest 群发请求（接收人/标题/类型/业务关联）
      * @param httpRequest HTTP 请求（取登录态）
      * @return 实际写入条数（无效接收人被跳过）
      */
     @PostMapping("/send")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "notification", operationType = "CREATE",
             description = "管理员群发通知（去重 1–200）", targetIdField = "bizId")
     public BaseResponse<Integer> sendNotifications(@RequestBody NotificationSendRequest sendRequest,

@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 /**
  * 活动状态枚举
  * <p>
- * 与 activity.status 列注释一致：0-待审核 1-已通过 2-进行中 3-已结束 4-已驳回 5-已取消
+ * 与 activity.status 列注释一致：0-待审核 1-已通过 2-进行中 3-已结束 4-已驳回 5-已取消/已下架
  *
  * @author <a href="https://github.com/liyupi">程序员鱼皮</a>
  * 来源：<a href="https://yupi.icu">编程导航知识星球</a>
@@ -21,7 +21,7 @@ public enum ActivityStatusEnum {
     PROCESSING("进行中", 2),
     FINISHED("已结束", 3),
     AUDIT_REJECT("已驳回", 4),
-    CANCELED("已取消", 5);
+    CANCELED("已取消/已下架", 5);
 
     private final String text;
 

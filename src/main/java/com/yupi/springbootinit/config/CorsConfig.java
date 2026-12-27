@@ -1,6 +1,7 @@
 package com.yupi.springbootinit.config;
 
 import com.yupi.springbootinit.aop.LoginTokenInterceptor;
+import com.yupi.springbootinit.aop.RoleAccessInterceptor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -23,6 +24,9 @@ public class CorsConfig implements WebMvcConfigurer {
 
     @Resource
     private LoginTokenInterceptor loginTokenInterceptor;
+
+    @Resource
+    private RoleAccessInterceptor roleAccessInterceptor;
 
     /**
      * 允许跨域的来源模式白名单（逗号分隔），默认仅本机开发地址；
@@ -53,6 +57,12 @@ public class CorsConfig implements WebMvcConfigurer {
         // token 通道解析：只解析不鉴权，顺序在其他业务拦截器之前
         registry.addInterceptor(loginTokenInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns("/doc.html", "/v2/api-docs", "/swagger-resources/**", "/webjars/**");
+                .excludePathPatterns("/doc.html", "/v2/api-docs", "/swagger-resources/**", "/webjars/**")
+                .order(1);
+        // 全局角色权限校验中间件：端点白名单 + 四角色边界，未登记路径 fail-closed
+        registry.addInterceptor(roleAccessInterceptor)
+                .addPathPatterns("/**")
+                .excludePathPatterns("/doc.html", "/v2/api-docs", "/swagger-resources/**", "/webjars/**")
+                .order(2);
     }
 }

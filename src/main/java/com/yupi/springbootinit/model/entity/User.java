@@ -52,7 +52,7 @@ public class User implements Serializable {
     private String userProfile;
 
     /**
-     * 角色：user / admin / ban
+     * 角色：user / host / admin / ban（应用层白名单校验）
      */
     private String userRole;
 

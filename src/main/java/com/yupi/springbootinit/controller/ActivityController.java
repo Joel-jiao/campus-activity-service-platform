@@ -1,7 +1,6 @@
 package com.yupi.springbootinit.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.yupi.springbootinit.annotation.AuthCheck;
 import com.yupi.springbootinit.annotation.OperationLog;
 import com.yupi.springbootinit.common.AuditRequest;
 import com.yupi.springbootinit.common.BaseResponse;
@@ -9,11 +8,11 @@ import com.yupi.springbootinit.common.DeleteRequest;
 import com.yupi.springbootinit.common.ErrorCode;
 import com.yupi.springbootinit.common.IdRequest;
 import com.yupi.springbootinit.common.ResultUtils;
-import com.yupi.springbootinit.constant.UserConstant;
 import com.yupi.springbootinit.exception.BusinessException;
 import com.yupi.springbootinit.model.dto.activity.ActivityAddRequest;
 import com.yupi.springbootinit.model.dto.activity.ActivityEditRequest;
 import com.yupi.springbootinit.model.dto.activity.ActivityQueryRequest;
+import com.yupi.springbootinit.model.dto.activity.ActivityShelfRequest;
 import com.yupi.springbootinit.model.entity.Activity;
 import com.yupi.springbootinit.model.entity.User;
 import com.yupi.springbootinit.model.vo.ActivityStatisticsVO;
@@ -147,7 +146,6 @@ public class ActivityController {
      * @return 活动实体分页
      */
     @PostMapping("/admin/list/page")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Page<Activity>> listAdminActivityByPage(
             @RequestBody ActivityQueryRequest activityQueryRequest) {
         return ResultUtils.success(activityService.listAdminActivityPage(activityQueryRequest));
@@ -161,7 +159,6 @@ public class ActivityController {
      * @return 是否成功
      */
     @PostMapping("/audit")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "activity", operationType = "AUDIT", description = "审核活动")
     public BaseResponse<Boolean> auditActivity(@RequestBody AuditRequest auditRequest,
                                                HttpServletRequest request) {
@@ -188,6 +185,21 @@ public class ActivityController {
     }
 
     /**
+     * 活动上下架（发起人或管理员）：下架 1→5；上架 5→0 待审核
+     *
+     * @param activityShelfRequest 上下架请求（活动 id + onShelf）
+     * @param request              HTTP 请求
+     * @return 是否成功
+     */
+    @PostMapping("/shelf")
+    @OperationLog(module = "activity", operationType = "UPDATE", description = "活动上下架（下架 1→5 / 上架 5→0 待审核）")
+    public BaseResponse<Boolean> shelfActivity(@RequestBody ActivityShelfRequest activityShelfRequest,
+                                               HttpServletRequest request) {
+        User loginUser = userService.getLoginUser(request);
+        return ResultUtils.success(activityService.shelfActivity(activityShelfRequest, loginUser));
+    }
+
+    /**
      * 活动实时报名统计（发起人或管理员）
      *
      * @param id      活动 id
@@ -208,7 +220,6 @@ public class ActivityController {
      * @return 当前有效报名人数
      */
     @PostMapping("/recount")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "activity", operationType = "UPDATE", description = "重算活动名额")
     public BaseResponse<Integer> recountParticipants(@RequestBody IdRequest idRequest) {
         if (idRequest == null || idRequest.getId() == null || idRequest.getId() <= 0) {

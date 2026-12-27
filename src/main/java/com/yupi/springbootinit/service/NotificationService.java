@@ -95,7 +95,7 @@ public interface NotificationService extends IService<Notification> {
 
     /**
      * 管理员群发通知的服务端编排：参数校验、去重截断 200、仅对存活用户写入，返回实际写入数。
-     * 管理员角色由 Controller 的 {@code @AuthCheck} 保证（普通用户 40101）。
+     * 管理员角色由全局角色权限中间件保证（非管理员返回 HTTP 403 + 40300）。
      *
      * @param sendRequest 群发请求
      * @param loginUser   当前管理员

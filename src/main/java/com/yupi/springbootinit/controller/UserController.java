@@ -1,18 +1,17 @@
 package com.yupi.springbootinit.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.yupi.springbootinit.annotation.AuthCheck;
 import com.yupi.springbootinit.annotation.OperationLog;
 import com.yupi.springbootinit.cache.UserVoRateLimitManager;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.DeleteRequest;
 import com.yupi.springbootinit.common.ErrorCode;
 import com.yupi.springbootinit.common.ResultUtils;
-import com.yupi.springbootinit.constant.UserConstant;
 import com.yupi.springbootinit.exception.BusinessException;
 import com.yupi.springbootinit.exception.ThrowUtils;
 import com.yupi.springbootinit.model.dto.user.*;
 import com.yupi.springbootinit.model.entity.User;
+import com.yupi.springbootinit.model.enums.UserRoleEnum;
 import com.yupi.springbootinit.model.vo.LoginUserVO;
 import com.yupi.springbootinit.model.vo.UserVO;
 import com.yupi.springbootinit.service.UserService;
@@ -133,14 +132,20 @@ public class UserController {
      * @return 新用户 id
      */
     @PostMapping("/add")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "user", operationType = "CREATE", description = "管理员创建用户")
     public BaseResponse<Long> addUser(@RequestBody UserAddRequest userAddRequest, HttpServletRequest request) {
         if (userAddRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
+        String userRole = userAddRequest.getUserRole();
+        if (userRole == null) {
+            userRole = UserRoleEnum.USER.getValue();
+        } else if (!UserRoleEnum.isValidValue(userRole)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "非法角色，仅支持 user/host/admin/ban");
+        }
         User user = new User();
         BeanUtils.copyProperties(userAddRequest, user);
+        user.setUserRole(userRole);
         // 默认密码 12345678，使用 BCrypt 加密
         user.setUserPassword(passwordEncoder.encode("12345678"));
         boolean result = userService.save(user);
@@ -156,7 +161,6 @@ public class UserController {
      * @return 是否删除成功
      */
     @PostMapping("/delete")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "user", operationType = "DELETE", description = "管理员删除用户")
     public BaseResponse<Boolean> deleteUser(@RequestBody DeleteRequest deleteRequest, HttpServletRequest request) {
         if (deleteRequest == null || deleteRequest.getId() <= 0) {
@@ -174,18 +178,15 @@ public class UserController {
      * @return 是否更新成功
      */
     @PostMapping("/update")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "user", operationType = "UPDATE", description = "管理员更新用户")
     public BaseResponse<Boolean> updateUser(@RequestBody UserUpdateRequest userUpdateRequest,
             HttpServletRequest request) {
         if (userUpdateRequest == null || userUpdateRequest.getId() == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
-        User user = new User();
-        BeanUtils.copyProperties(userUpdateRequest, user);
-        boolean result = userService.updateById(user);
-        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
-        return ResultUtils.success(true);
+        User operator = userService.getLoginUser(request);
+        boolean result = userService.adminUpdateUser(userUpdateRequest, operator);
+        return ResultUtils.success(result);
     }
 
     /**
@@ -196,7 +197,6 @@ public class UserController {
      * @return 用户信息
      */
     @GetMapping("/get")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<User> getUserById(long id, HttpServletRequest request) {
         if (id <= 0) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -216,7 +216,6 @@ public class UserController {
      * @return 按调用者视角裁剪后的用户信息
      */
     @GetMapping("/get/vo")
-    @AuthCheck
     public BaseResponse<UserVO> getUserVOById(long id, HttpServletRequest request) {
         if (id <= 0) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -237,7 +236,6 @@ public class UserController {
      * @return 分页用户信息
      */
     @PostMapping("/list/page")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Page<User>> listUserByPage(@RequestBody UserQueryRequest userQueryRequest,
             HttpServletRequest request) {
         long current = userQueryRequest.getCurrent();
@@ -255,7 +253,6 @@ public class UserController {
      * @return 分页用户信息
      */
     @PostMapping("/list/page/vo")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Page<UserVO>> listUserVOByPage(@RequestBody UserQueryRequest userQueryRequest,
             HttpServletRequest request) {
         if (userQueryRequest == null) {
@@ -282,7 +279,6 @@ public class UserController {
      * @return 是否重置成功
      */
     @PostMapping("/reset/password")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "user", operationType = "UPDATE", description = "管理员重置用户口令（隐藏敏感参数）")
     public BaseResponse<Boolean> resetPassword(@RequestBody ResetPasswordRequest resetPasswordRequest) {
         if (resetPasswordRequest == null || resetPasswordRequest.getId() == null) {
@@ -300,13 +296,13 @@ public class UserController {
      * @return 是否操作成功
      */
     @PostMapping("/ban")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "user", operationType = "UPDATE", description = "管理员封禁/解封用户")
-    public BaseResponse<Boolean> banUser(@RequestBody UserBanRequest userBanRequest) {
+    public BaseResponse<Boolean> banUser(@RequestBody UserBanRequest userBanRequest, HttpServletRequest request) {
         if (userBanRequest == null || userBanRequest.getId() == null || userBanRequest.getBanned() == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
-        boolean result = userService.updateUserBan(userBanRequest.getId(), userBanRequest.getBanned());
+        User operator = userService.getLoginUser(request);
+        boolean result = userService.updateUserBan(userBanRequest.getId(), userBanRequest.getBanned(), operator);
         return ResultUtils.success(result);
     }
 

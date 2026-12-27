@@ -562,7 +562,8 @@ class WxMiniAuthServiceTest {
         Assertions.assertEquals(opLogBefore, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM operation_log", Integer.class));
         Assertions.assertEquals(notifBefore, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM notification WHERE deleteTime IS NULL", Integer.class));
-        Assertions.assertTrue(notifBefore != null && notifBefore >= 426);
+        // DEMO 数据重置（plan v3.10.1）后 notification 种子基线为 22 条，原 426 阈值随重置失效（DV-RBAC-01）
+        Assertions.assertTrue(notifBefore != null && notifBefore >= 22);
         // 每个用例 AfterEach 已清理，当前不应存在活跃 R8 用户（本用例自身不建号）
         Integer r8Active = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM user WHERE deleteTime IS NULL AND (userAccount LIKE 'r8%' OR userAccount LIKE 'wx\\_%' OR miniOpenId LIKE 'r8%' OR unionId LIKE 'r8%')",

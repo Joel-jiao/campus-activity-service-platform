@@ -33,7 +33,7 @@ public class UserUpdateRequest implements Serializable {
     private String userProfile;
 
     /**
-     * 用户角色：user/admin/ban
+     * 用户角色：user/host/admin/ban（为空不修改，非空走角色变更校验与审计日志）
      */
     private String userRole;
 

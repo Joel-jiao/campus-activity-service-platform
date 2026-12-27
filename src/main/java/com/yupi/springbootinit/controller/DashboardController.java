@@ -1,9 +1,7 @@
 package com.yupi.springbootinit.controller;
 
-import com.yupi.springbootinit.annotation.AuthCheck;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.ResultUtils;
-import com.yupi.springbootinit.constant.UserConstant;
 import com.yupi.springbootinit.model.vo.DashboardOverviewVO;
 import com.yupi.springbootinit.model.vo.TrendVO;
 import com.yupi.springbootinit.service.DashboardService;
@@ -38,7 +36,6 @@ public class DashboardController {
      * @return 总览 VO
      */
     @GetMapping("/overview")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<DashboardOverviewVO> getOverview() {
         return ResultUtils.success(dashboardService.getOverview());
     }
@@ -50,7 +47,6 @@ public class DashboardController {
      * @return 日期升序、连续补零的趋势列表
      */
     @GetMapping("/activity/trend")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<List<TrendVO>> getActivityTrend(
             @RequestParam(value = "days", required = false) String days) {
         return ResultUtils.success(dashboardService.getActivityTrend(days));

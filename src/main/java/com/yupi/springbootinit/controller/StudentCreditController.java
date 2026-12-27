@@ -2,11 +2,9 @@ package com.yupi.springbootinit.controller;
 
 import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.yupi.springbootinit.annotation.AuthCheck;
 import com.yupi.springbootinit.annotation.OperationLog;
 import com.yupi.springbootinit.common.BaseResponse;
 import com.yupi.springbootinit.common.ResultUtils;
-import com.yupi.springbootinit.constant.UserConstant;
 import com.yupi.springbootinit.model.dto.credit.ActivityScoreQueryRequest;
 import com.yupi.springbootinit.model.dto.credit.ComprehensiveQueryRequest;
 import com.yupi.springbootinit.model.dto.credit.CreditGrantRequest;
@@ -43,12 +41,12 @@ import java.util.stream.Collectors;
  * 学生学分接口（M6 / G6）：批量发放、我的分页、我的汇总、管理员分页、Excel 导出。
  * <p>
  * 路径与归档权威契约 plan-backend.md §5.2.6 严格一致；Controller 只做收参、取登录人、调 Service、写文件流。
- * 鉴权分工（R5 D-5）：
+ * 鉴权分工（RBAC 中间件白名单接管）：
  * <ul>
- *     <li>/grant 不加 @AuthCheck，活动发起人/管理员由 Service 行级判定，学生越权得到 40310；</li>
+ *     <li>/grant 为 HOST 策略（host/admin），活动发起人/管理员由 Service 行级判定，他人活动得到 40310；</li>
  *     <li>/my/** 仅登录，Service 强制 userId=本人；</li>
- *     <li>/list/page/vo、/export 加 {@link AuthCheck} 管理员角色，学生访问得到 40101；</li>
- *     <li>匿名访问任意端点由登录解析/拦截器统一返回 40100。</li>
+ *     <li>/list/page/vo、/export 为 ADMIN 策略，非管理员访问返回 HTTP 403 + 40300；</li>
+ *     <li>匿名访问任意端点由中间件统一返回 HTTP 200 + 40100。</li>
  * </ul>
  *
  * @author campus-activity
@@ -134,14 +132,14 @@ public class StudentCreditController {
     }
 
     /**
-     * 管理员全校学分分页（userId 可选精确过滤；学生访问由 @AuthCheck 拦截为 40101）
+     * 管理员全校学分分页（userId 可选精确过滤；非管理员由全局角色中间件拦截为 403/40300）
      *
      * @param creditQueryRequest 查询条件
      * @param request            HTTP 请求
      * @return 学分 VO 分页
      */
     @PostMapping("/list/page/vo")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+
     public BaseResponse<Page<CreditVO>> listCreditVOByPage(@RequestBody CreditQueryRequest creditQueryRequest,
                                                            HttpServletRequest request) {
         User loginUser = userService.getLoginUser(request);
@@ -156,7 +154,6 @@ public class StudentCreditController {
      * @param response           HTTP 响应（xlsx 二进制流）
      */
     @PostMapping("/export")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @OperationLog(module = "credit", operationType = "EXPORT", description = "导出学分记录")
     public void exportCredit(@RequestBody CreditQueryRequest creditQueryRequest,
                              HttpServletRequest request,

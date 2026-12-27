@@ -35,6 +35,7 @@ import { successToast } from '@/utils/notify'
 const store = useUserStore()
 const profile = computed(() => store.state.profile)
 const isAdmin = computed(() => store.state.role === 'admin')
+const isHost = computed(() => store.state.role === 'host')
 
 interface MenuItem {
   name: string
@@ -53,11 +54,19 @@ const ADMIN_MENUS: MenuItem[] = [
   { name: '用户管理', desc: '用户新增/编辑/封禁/重置口令', url: '/pages-admin/user-manage/index' },
 ]
 
-const USER_MENUS: MenuItem[] = [
+const HOST_MENUS: MenuItem[] = [
   { name: '我发起的活动', desc: '活动新增/编辑/名单/签到/学分', url: '/pages-admin/activity-manage/index' },
 ]
 
-const menus = computed<MenuItem[]>(() => (isAdmin.value ? ADMIN_MENUS : USER_MENUS))
+const menus = computed<MenuItem[]>(() => {
+  if (isAdmin.value) {
+    return ADMIN_MENUS
+  }
+  if (isHost.value) {
+    return HOST_MENUS
+  }
+  return []
+})
 
 requireLogin()
 

@@ -210,7 +210,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
 
     @Override
     public Integer sendNotifications(NotificationSendRequest sendRequest, User loginUser) {
-        // Controller 已用 @AuthCheck 限定 admin；这里保留登录防御与全部参数/接收人校验
+        // 端点白名单已限定 admin；这里保留登录防御与全部参数/接收人校验
         ThrowUtils.throwIf(loginUser == null || loginUser.getId() == null, ErrorCode.NOT_LOGIN_ERROR);
         ThrowUtils.throwIf(sendRequest == null, ErrorCode.PARAMS_ERROR, "请求参数为空");
         List<Long> rawUserIds = sendRequest.getUserIds();
