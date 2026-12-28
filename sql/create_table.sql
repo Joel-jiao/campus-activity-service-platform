@@ -70,14 +70,14 @@ CREATE TABLE `user` (
                         `userAvatar` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '用户头像URL',
                         `userProfile` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '用户简介',
                         `userRole` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'user' COMMENT '角色：user/host/admin/ban(应用层白名单校验)',
-                        `miniOpenId` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '小程序openid；小程序注册用户必填(应用层校验)，非微信用户为NULL',
-                        `unionId` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '开放平台全局唯一id；绑定开放平台后返回，非必填',
-                        `mpOpenId` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '公众号openid；仅服务号场景使用，非必填',
                         `studentNo` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '学号(原 userId，已更名避免歧义)',
                         `userName` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '姓名',
                         `userCollege` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '学院',
                         `userClass` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '班级',
-                        `userPhone` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '联系电话（SEC-10 起落库为 AES-256-GCM 密文 v1:Base64，明文 11 位约 55 字符；应用层透明加解密）',
+                        `userPhone` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '联系电话(AES-256-GCM 密文 v1:Base64，兼容存量明文，SEC-10)',
+                        `miniOpenId` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '小程序openid(wx.login->code2Session 获取，小程序端登录唯一凭证)',
+                        `unionId` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '微信开放平台unionid(打通小程序/公众号/APP 多端身份，绑定开放平台后可得)',
+                        `mpOpenId` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '公众号openid(有服务号且需发模板消息时才用，否则留空)',
                         `createTime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
                         `updateTime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
                         `deleteTime` datetime DEFAULT NULL COMMENT '逻辑删除时间，NULL=未删除',
@@ -327,17 +327,20 @@ CREATE TABLE `operation_log` (
 -- =============================================================================
 -- 10. 初始数据 (种子数据)
 -- -----------------------------------------------------------------------------
---  1) 口令：生产请用 BCrypt 生成 userPassword(密文约60字符，本表 varchar(100) 已留量)。
---     下面示例值仍是无盐 MD5(123456) 仅供演示，切换 BCrypt 后须替换应用层加密方式再上线，
---     切勿直接沿用示例密文。
---  2) 默认管理员：账号 admin / 明文 12345678  （上线前务必尽快修改密码！）
+--  1) 口令：种子口令哈希为 BCrypt（明文 12345678，密文约 60 字符，本表 varchar(100) 已留量），
+--     仅供本地/演示环境；上线前务必修改全部初始账号口令，切勿直接沿用示例密文。
+--  2) 初始账号（统一明文 12345678）：
+--     - admin / admin：系统管理员
+--     - 2023010101 / user：示例普通学生
+--     - host / host：示例活动发起人（host，可发布并管理本人活动）
 -- =============================================================================
 INSERT INTO `user`
 (`id`,`userAccount`,`userPassword`,`userProfile`,`userRole`,`studentNo`,`userName`,`userCollege`,`userClass`,`userPhone`)
 VALUES
     (1,'admin','$2a$10$66nGJdEGIa.fuUauPzWmJevXGFlEVWV1Fqs8SHvX1bpXl66FNXvum','系统管理员','admin','000000','超级管理员','信息中心','-',NULL),
-    (2,'2023010101','$2a$10$66nGJdEGIa.fuUauPzWmJevXGFlEVWV1Fqs8SHvX1bpXl66FNXvum','示例普通学生用户','user','2023010101','张同学','计算机学院','计科2301','13800000000');
-ALTER TABLE `user` AUTO_INCREMENT = 3;
+    (2,'2023010101','$2a$10$66nGJdEGIa.fuUauPzWmJevXGFlEVWV1Fqs8SHvX1bpXl66FNXvum','示例普通学生用户','user','2023010101','张同学','计算机学院','计科2301','13800000000'),
+    (3,'host','$2a$10$66nGJdEGIa.fuUauPzWmJevXGFlEVWV1Fqs8SHvX1bpXl66FNXvum','示例活动发起人','host','T2026001','王老师','校团委','团委办公室','13800000001');
+ALTER TABLE `user` AUTO_INCREMENT = 4;
 
 -- 活动大类字典（CORE 专项 D-1：复用 activity_category 作为活动大类字典，4 项固定大类）
 -- 说明：已有库升级由 sql/patch_20261224_core_align.sql 新增 4 条并停用旧 5 条（status=0，不删行）
@@ -363,7 +366,7 @@ SET FOREIGN_KEY_CHECKS = @OLD_FOREIGN_KEY_CHECKS;
 SET SQL_MODE = @OLD_SQL_MODE;
 
 -- =============================================================================
--- 初始化完成。共 9 张表；写入 1 管理员 + 1 示例用户、5 个活动分类、2 条示例活动。
+-- 初始化完成。共 9 张表；写入 1 管理员 + 1 示例普通学生 + 1 示例活动发起人(host)、4 个活动分类、2 条示例活动。
 -- 迁移提示：若库中已有旧数据，请勿直接重跑本脚本(会 DROP 重建)。改表请走增量 DDL，例如：
 --   ALTER TABLE user CHANGE `userId` `studentNo` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '学号';
 --   ALTER TABLE user CHANGE `isDelete` `deleteTime` datetime DEFAULT NULL COMMENT '逻辑删除时间';

@@ -91,7 +91,7 @@
           v-model="form.organizerPhone"
           class="input"
           :maxlength="20"
-          type="number"
+          type="tel"
           placeholder="11 位手机号"
           clearable
         />
@@ -202,16 +202,6 @@
       </view>
 
       <view class="section-title">补充信息</view>
-      <view class="field">
-        <text class="label">封面图地址</text>
-        <wd-input
-          v-model="form.coverImage"
-          class="input"
-          :maxlength="512"
-          placeholder="封面图 URL（≤512，暂不接上传）"
-          clearable
-        />
-      </view>
       <view class="field field-full">
         <text class="label">视频链接</text>
         <wd-input
@@ -219,16 +209,6 @@
           class="input"
           :maxlength="512"
           placeholder="http:// 或 https:// 开头（可空，≤512）"
-          clearable
-        />
-      </view>
-      <view class="field field-full">
-        <text class="label">活动图片</text>
-        <wd-input
-          v-model="form.activityImages"
-          class="input"
-          :maxlength="1024"
-          placeholder="多个图片 URL 用英文逗号分隔（可空，≤1024）"
           clearable
         />
       </view>
@@ -283,6 +263,15 @@ const semesterOptions = SEMESTER_OPTIONS
 const PHONE_PATTERN = /^1[3-9]\d{9}$/
 const CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F]/
 
+/** 手机号规范化：去空白/横线/括号，去 +86/86 前缀，避免合法号码被格式校验误拒 */
+function normalizePhone(raw: string): string {
+  let phone = raw.replace(/[\s\-()]/g, '')
+  if (phone.length > 11 && /^\+?86/.test(phone)) {
+    phone = phone.replace(/^\+?86/, '')
+  }
+  return phone
+}
+
 const activityId = ref('')
 const loading = ref(false)
 const submitting = ref(false)
@@ -294,6 +283,7 @@ const form = reactive({
   activityTitle: '',
   activityDesc: '',
   categoryId: '',
+  // 隐藏透传字段：表单不展示，编辑时原样回传，避免整表单覆盖清空存量值
   coverImage: '',
   location: '',
   maxParticipants: '',
@@ -316,6 +306,7 @@ const form = reactive({
   studyHours: '0',
   videoLink: '',
   notes: '',
+  // 隐藏透传字段：表单不展示，编辑时原样回传，避免整表单覆盖清空存量值
   activityImages: '',
 })
 
@@ -539,8 +530,6 @@ function validate(): string {
     validateText(form.targetGroup, '面向群体', 64, true),
     validateText(form.videoLink, '视频链接', 512, false),
     validateText(form.notes, '注意事项', 1024, false),
-    validateText(form.activityImages, '活动图片', 1024, false),
-    validateText(form.coverImage, '封面图地址', 512, false),
   ]
   const firstMsg = checks.find((msg) => msg !== '')
   if (firstMsg) {
@@ -552,7 +541,7 @@ function validate(): string {
   if (!ATTR_VALUES.includes(form.activityAttr)) {
     return '请选择活动属性'
   }
-  const phone = form.organizerPhone.trim()
+  const phone = normalizePhone(form.organizerPhone)
   if (!phone) {
     return '发起者电话不能为空'
   }
@@ -637,7 +626,7 @@ function buildBody(): ActivityAddRequest {
     credit: form.credit.trim() === '' ? 0 : Number(form.credit.trim()),
     needAudit: form.needAudit,
     activityAttr: form.activityAttr,
-    organizerPhone: form.organizerPhone.trim(),
+    organizerPhone: normalizePhone(form.organizerPhone),
     organizerStudentNo: form.organizerStudentNo.trim(),
     organizerUnit: form.organizerUnit.trim(),
     targetGrade: form.targetGrade.trim(),

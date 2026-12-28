@@ -6,8 +6,8 @@
       <wd-input v-model="account" placeholder="学号 / 账号" clearable />
     </view>
     <view class="field">
-      <text class="label">口令</text>
-      <wd-input v-model="password" placeholder="请输入口令" :show-password="true" />
+      <text class="label">密码</text>
+      <wd-input v-model="password" placeholder="请输入密码" :show-password="true" />
     </view>
     <view class="btns">
       <wd-button type="primary" size="large" block @click="onLogin">登录</wd-button>

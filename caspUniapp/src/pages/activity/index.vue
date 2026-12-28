@@ -105,15 +105,22 @@
       </view>
     </template>
 
-    <view v-if="activeCount > 0" class="foot">
-      {{ activeLoading ? '加载中…' : activeFinished ? '没有更多了' : '上拉加载更多' }}
+    <view v-if="activeTotal > 0" class="pager">
+      <text class="pager-total">共 {{ activeTotal }} 条{{ activeLoading ? ' · 加载中…' : '' }}</text>
+      <wd-pagination
+        :model-value="activePage"
+        :total="activeTotal"
+        :page-size="PAGE_SIZE"
+        :hide-if-one-page="false"
+        @change="onPageChange"
+      />
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
+import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 import type {
   ActivityQueryRequest,
   ActivityScoreQueryRequest,
@@ -140,6 +147,9 @@ const tabs = [
   { key: 'comprehensive', label: '综测成绩统计' },
   { key: 'activityScore', label: '活动分数统计' },
 ]
+
+/** 表格分页大小：每页仅保留 10 行，避免无限追加导致表格 DOM 膨胀 */
+const PAGE_SIZE = 10
 
 const activeTab = ref(0)
 
@@ -306,56 +316,35 @@ function scoreFetcher(query: ActivityScoreQueryRequest): Promise<PageResult<Acti
   ) as Promise<PageResult<ActivityScoreVO>>
 }
 
-const previewPaged = usePagedList<ActivityQueryRequest, ActivityVO>(activityFetcher('PREVIEW'), {})
-const openPaged = usePagedList<ActivityQueryRequest, ActivityVO>(activityFetcher('OPEN'), {})
-const minePaged = usePagedList<SignUpQueryRequest, SignUpVO>(mineFetcher, {})
-const compPaged = usePagedList<ComprehensiveQueryRequest, ComprehensiveScoreVO>(compFetcher, {})
-const scorePaged = usePagedList<ActivityScoreQueryRequest, ActivityScoreVO>(scoreFetcher, {})
+const previewPaged = usePagedList<ActivityQueryRequest, ActivityVO>(activityFetcher('PREVIEW'), {}, PAGE_SIZE)
+const openPaged = usePagedList<ActivityQueryRequest, ActivityVO>(activityFetcher('OPEN'), {}, PAGE_SIZE)
+const minePaged = usePagedList<SignUpQueryRequest, SignUpVO>(mineFetcher, {}, PAGE_SIZE)
+const compPaged = usePagedList<ComprehensiveQueryRequest, ComprehensiveScoreVO>(compFetcher, {}, PAGE_SIZE)
+const scorePaged = usePagedList<ActivityScoreQueryRequest, ActivityScoreVO>(scoreFetcher, {}, PAGE_SIZE)
 
-const activeCount = computed(() => {
+const activePaged = computed(() => {
   switch (activeTab.value) {
     case 0:
-      return previewPaged.list.value.length
+      return previewPaged
     case 1:
-      return openPaged.list.value.length
+      return openPaged
     case 2:
-      return minePaged.list.value.length
+      return minePaged
     case 3:
-      return compPaged.list.value.length
+      return compPaged
     default:
-      return scorePaged.list.value.length
+      return scorePaged
   }
 })
 
-const activeLoading = computed(() => {
-  switch (activeTab.value) {
-    case 0:
-      return previewPaged.loading.value
-    case 1:
-      return openPaged.loading.value
-    case 2:
-      return minePaged.loading.value
-    case 3:
-      return compPaged.loading.value
-    default:
-      return scorePaged.loading.value
-  }
-})
+const activeTotal = computed(() => activePaged.value.total.value)
+const activePage = computed(() => activePaged.value.page.value)
 
-const activeFinished = computed(() => {
-  switch (activeTab.value) {
-    case 0:
-      return previewPaged.finished.value
-    case 1:
-      return openPaged.finished.value
-    case 2:
-      return minePaged.finished.value
-    case 3:
-      return compPaged.finished.value
-    default:
-      return scorePaged.finished.value
-  }
-})
+const activeLoading = computed(() => activePaged.value.loading.value)
+
+function onPageChange(event: { value: number }): void {
+  activePaged.value.goPage(event.value).catch((err: unknown) => handleAuthError(err))
+}
 
 function reloadActive(): void {
   const task = (() => {
@@ -370,24 +359,6 @@ function reloadActive(): void {
         return compPaged.refresh()
       default:
         return scorePaged.refresh()
-    }
-  })()
-  task.catch((err: unknown) => handleAuthError(err))
-}
-
-function loadMoreActive(): void {
-  const task = (() => {
-    switch (activeTab.value) {
-      case 0:
-        return previewPaged.loadMore()
-      case 1:
-        return openPaged.loadMore()
-      case 2:
-        return minePaged.loadMore()
-      case 3:
-        return compPaged.loadMore()
-      default:
-        return scorePaged.loadMore()
     }
   })()
   task.catch((err: unknown) => handleAuthError(err))
@@ -480,10 +451,6 @@ onPullDownRefresh(async () => {
     uni.stopPullDownRefresh()
   }
 })
-
-onReachBottom(() => {
-  loadMoreActive()
-})
 </script>
 
 <style scoped>
@@ -519,6 +486,21 @@ onReachBottom(() => {
 
 .table-panel {
   margin-top: 8rpx;
+}
+
+.pager {
+  margin-top: 12rpx;
+  overflow: hidden;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+.pager-total {
+  display: block;
+  padding: 12px 16px 0;
+  font-size: 12px;
+  color: #6e6e73;
+  text-align: right;
 }
 
 .total-cell {

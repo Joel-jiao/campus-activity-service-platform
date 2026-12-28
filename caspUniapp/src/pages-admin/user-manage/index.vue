@@ -68,6 +68,7 @@
           :columns="formRoleLabels"
           :model-value="formRoleLabels[formRoleIndex]"
           label="角色"
+          root-portal
           @confirm="onFormRolePicked"
         />
         <wd-input v-model="form.studentNo" placeholder="学号" clearable />

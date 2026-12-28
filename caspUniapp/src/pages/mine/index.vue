@@ -2,23 +2,18 @@
   <view class="casp-page mine">
     <view class="title">个人中心</view>
     <view class="card">
-      <view class="row"><text class="k">id</text><text class="v">{{ profile?.id ?? '-' }}</text></view>
-      <view class="row"><text class="k">userName</text><text class="v">{{ profile?.userName ?? '-' }}</text></view>
-      <view class="row"><text class="k">userRole</text><text class="v">{{ profile?.userRole ?? '-' }}</text></view>
-      <view class="row"><text class="k">studentNo</text><text class="v">{{ profile?.studentNo ?? '-' }}</text></view>
+      <view class="row"><text class="k">角色</text><text class="v">{{ userRoleText(profile?.userRole) }}</text></view>
+      <view class="row"><text class="k">学号</text><text class="v">{{ profile?.studentNo ?? '-' }}</text></view>
+      <view class="row"><text class="k">姓名</text><text class="v">{{ profile?.userName ?? '-' }}</text></view>
+      <view class="row"><text class="k">学院</text><text class="v">{{ profile?.userCollege ?? '-' }}</text></view>
+      <view class="row"><text class="k">班级</text><text class="v">{{ profile?.userClass ?? '-' }}</text></view>
     </view>
 
     <view class="menu">
-      <view v-for="item in menus" :key="item.url" class="menu-item" @click="go(item.url)">
+      <view v-for="item in menus" :key="item.url" class="menu-item" @click="onMenuClick(item)">
         <text class="menu-name">{{ item.name }}</text>
         <text class="menu-desc">{{ item.desc }}</text>
       </view>
-    </view>
-
-    <view class="btns">
-      <wd-button size="medium" type="info" @click="goCredit">我的学分</wd-button>
-      <wd-button size="medium" type="info" @click="goFeedback">我的评价</wd-button>
-      <wd-button size="medium" type="info" @click="onLogout">登出</wd-button>
     </view>
   </view>
 </template>
@@ -30,6 +25,7 @@ import { logout as wxLogout } from '@/api/modules/wx'
 import { tokenStore } from '@/api/token'
 import { useUserStore } from '@/stores/user'
 import { requireLogin, handleAuthError } from '@/utils/auth'
+import { userRoleText } from '@/utils/format'
 import { successToast } from '@/utils/notify'
 
 const store = useUserStore()
@@ -41,6 +37,7 @@ interface MenuItem {
   name: string
   desc: string
   url: string
+  action?: 'logout'
 }
 
 const ADMIN_MENUS: MenuItem[] = [
@@ -58,28 +55,30 @@ const HOST_MENUS: MenuItem[] = [
   { name: '我发起的活动', desc: '活动新增/编辑/名单/签到/学分', url: '/pages-admin/activity-manage/index' },
 ]
 
+const ACTION_MENUS: MenuItem[] = [
+  { name: '我的学分', desc: '查看学分明细与汇总', url: '/pages/credit/index' },
+  { name: '我的评价', desc: '查看我提交的活动评价', url: '/pages/feedback/index' },
+  { name: '登出', desc: '退出当前登录账号', url: 'logout', action: 'logout' },
+]
+
 const menus = computed<MenuItem[]>(() => {
   if (isAdmin.value) {
-    return ADMIN_MENUS
+    return [...ADMIN_MENUS, ...ACTION_MENUS]
   }
   if (isHost.value) {
-    return HOST_MENUS
+    return [...HOST_MENUS, ...ACTION_MENUS]
   }
-  return []
+  return ACTION_MENUS
 })
 
 requireLogin()
 
-function go(url: string): void {
-  uni.navigateTo({ url })
-}
-
-function goCredit(): void {
-  uni.navigateTo({ url: '/pages/credit/index' })
-}
-
-function goFeedback(): void {
-  uni.navigateTo({ url: '/pages/feedback/index' })
+function onMenuClick(item: MenuItem): void {
+  if (item.action === 'logout') {
+    onLogout()
+    return
+  }
+  uni.navigateTo({ url: item.url })
 }
 
 async function onLogout(): Promise<void> {

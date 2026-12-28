@@ -2,7 +2,7 @@
 import { onLaunch } from '@dcloudio/uni-app'
 import { tokenStore } from '@/api/token'
 import { useUserStore } from '@/stores/user'
-import { login as wxLogin } from '@/api/modules/wx'
+import { login as wxLogin, session as wxSession } from '@/api/modules/wx'
 import type { LoginUserVO } from '@/api/generated'
 
 /**
@@ -30,6 +30,10 @@ onLaunch(async () => {
         }
       }
     }
+    if (tokenStore.get()) {
+      const sess = await wxSession()
+      store.setNeedBind(Boolean(sess.needBind))
+    }
     // #endif
     if (tokenStore.get()) {
       await store.restore()
@@ -48,6 +52,13 @@ onLaunch(async () => {
     const current = pages.length > 0 ? pages[pages.length - 1].route : ''
     if (current !== 'pages/login/index' && current !== 'pages/wx-login/index') {
       uni.reLaunch({ url: '/pages/login/index' })
+    }
+  } else if (store.state.needBind) {
+    // 小程序微信用户未绑定学号 → 进入绑定学号流程
+    const pages = getCurrentPages()
+    const current = pages.length > 0 ? pages[pages.length - 1].route : ''
+    if (current !== 'pages/wx-login/index') {
+      uni.reLaunch({ url: '/pages/wx-login/index' })
     }
   }
 })

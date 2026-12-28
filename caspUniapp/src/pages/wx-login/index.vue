@@ -111,6 +111,10 @@ async function onBind(): Promise<void> {
     store.setNeedBind(Boolean(sess.needBind))
     recordOk(`userId=${res.userId ?? '-'}`)
     successToast('绑定成功')
+    await store.restore()
+    if (!sess.needBind) {
+      uni.reLaunch({ url: '/pages/activity/index' })
+    }
   } catch (err) {
     recordErr(err)
   }

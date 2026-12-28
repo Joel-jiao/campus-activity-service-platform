@@ -54,6 +54,7 @@
           :columns="formStatusLabels"
           :model-value="formStatusLabels[formStatusIndex]"
           label="状态"
+          root-portal
           @confirm="onFormStatusPicked"
         />
         <view class="hint">分类编码全局唯一，分类删除后编码不可复用</view>
