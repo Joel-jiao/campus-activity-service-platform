@@ -4,7 +4,10 @@
 
     <view v-else class="content casp-grid">
       <view class="filters">
-        <wd-input v-model="userId" placeholder="用户 ID" clearable />
+        <view class="picker picker-trigger" @click="showUserPicker = true">
+          <text class="picker-text" :class="{ placeholder: !userLabel }">{{ userLabel || '全部用户' }}</text>
+          <text v-if="userId" class="picker-clear" @click.stop="clearUserFilter">清除</text>
+        </view>
         <wd-input v-model="module" placeholder="模块（精确匹配，≤64）" :maxlength="64" clearable />
       </view>
       <view class="filters">
@@ -56,6 +59,12 @@
         {{ paged.loading.value ? '加载中…' : paged.finished.value ? '没有更多了' : '上拉加载更多' }}
       </view>
     </view>
+    <UserPickerPopup
+      v-model="showUserPicker"
+      :selected="userId ? [{ id: userId }] : []"
+      title="筛选操作用户"
+      @select="onUserSelected"
+    />
   </view>
 </template>
 
@@ -64,6 +73,7 @@ import { ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import type { OperationLog, OperationLogQueryRequest } from '@/api/generated'
 import { listOperationLogByPage } from '@/api/modules/operationLog'
+import UserPickerPopup, { type PickerUser } from '@/components/UserPickerPopup.vue'
 import DateTimePicker from '@/components/DateTimePicker.vue'
 import { usePagedList, type PageResult } from '@/hooks/usePagedList'
 import { useUserStore } from '@/stores/user'
@@ -77,6 +87,8 @@ const STATUS_VALUES: Array<number | undefined> = [undefined, 1, 0]
 
 const ready = ref(false)
 const userId = ref('')
+const userLabel = ref('')
+const showUserPicker = ref(false)
 const module = ref('')
 const typeIndex = ref(0)
 const statusIndex = ref(0)
@@ -132,6 +144,20 @@ function onStatusPicked(event: { value?: string | number }): void {
     return
   }
   statusIndex.value = index
+  onSearch()
+}
+
+function onUserSelected(user: PickerUser): void {
+  userId.value = user.id
+  const name = user.userName || '未命名用户'
+  const studentNo = user.studentNo ? `（${user.studentNo}）` : ''
+  userLabel.value = `${name}${studentNo}`
+  onSearch()
+}
+
+function clearUserFilter(): void {
+  userId.value = ''
+  userLabel.value = ''
   onSearch()
 }
 

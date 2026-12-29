@@ -4,7 +4,10 @@
 
     <view v-else class="content casp-grid">
       <view class="filters">
-        <wd-input v-model="filterId" placeholder="用户 ID" clearable />
+        <view class="picker picker-trigger" @click="showUserPicker = true">
+          <text class="picker-text" :class="{ placeholder: !filterUserLabel }">{{ filterUserLabel || '全部用户' }}</text>
+          <text v-if="filterId" class="picker-clear" @click.stop="clearFilterUser">清除</text>
+        </view>
         <wd-input v-model="filterUserName" placeholder="用户名" clearable />
       </view>
       <view class="filters">
@@ -43,7 +46,7 @@
             :disabled="isReserved(item.id) || (item.userRole === 'admin')"
             @click="onBan(item)"
           >{{ isBanned(item) ? '解封' : '封禁' }}</wd-button>
-          <wd-button type="info" size="small" :disabled="isReserved(item.id)" @click="openReset(item)">重置口令</wd-button>
+          <wd-button type="info" size="small" :disabled="isReserved(item.id)" @click="openReset(item)">重置密码</wd-button>
           <wd-button type="error" size="small" :disabled="isReserved(item.id)" @click="onDelete(item)">删除</wd-button>
         </view>
       </view>
@@ -61,7 +64,7 @@
     >
       <view class="modal">
         <view class="modal-title">{{ formMode === 'add' ? '新增用户' : '编辑用户' }}</view>
-        <view v-if="formMode === 'add'" class="hint">新增用户初始口令为 12345678</view>
+        <view v-if="formMode === 'add'" class="hint">新增用户初始密码为 12345678</view>
         <wd-input v-if="formMode === 'add'" v-model="form.userAccount" placeholder="账号 userAccount（必填）" clearable />
         <wd-input v-model="form.userName" placeholder="用户名" clearable />
         <wd-picker
@@ -91,14 +94,20 @@
       custom-style="width: 86vw; max-width: 520px; background: transparent; overflow: visible;"
     >
       <view class="modal">
-        <view class="modal-title">重置口令：{{ resetTarget?.userName ?? '' }}（{{ resetTarget?.id ?? '' }}）</view>
-        <wd-input v-model="resetPasswordValue" show-password placeholder="新口令（≥8 位）" :maxlength="64" clearable />
+        <view class="modal-title">重置密码：{{ resetTarget?.userName ?? '' }}（{{ resetTarget?.id ?? '' }}）</view>
+        <wd-input v-model="resetPasswordValue" show-password placeholder="新密码（≥8 位）" :maxlength="64" clearable />
         <view class="btns">
           <wd-button type="info" size="small" @click="showReset = false">取消</wd-button>
           <wd-button type="primary" size="small" :disabled="resetting" @click="doReset">{{ resetting ? '提交中…' : '确认重置' }}</wd-button>
         </view>
       </view>
     </wd-popup>
+    <UserPickerPopup
+      v-model="showUserPicker"
+      :selected="filterId ? [{ id: filterId }] : []"
+      title="筛选用户"
+      @select="onFilterUserSelected"
+    />
     <wd-message-box />
   </view>
 </template>
@@ -117,22 +126,25 @@ import {
   updateUser,
 } from '@/api/modules/user'
 import { ApiError } from '@/api/types'
+import UserPickerPopup, { type PickerUser } from '@/components/UserPickerPopup.vue'
 import { usePagedList, type PageResult } from '@/hooks/usePagedList'
 import { useUserStore } from '@/stores/user'
 import { handleAuthError, requireLogin, requireRole } from '@/utils/auth'
 import { successToast } from '@/utils/notify'
 import {stripEmptyParams, userRoleText, withConcurrentRetry, showTip} from '@/utils/format'
 
-const RESERVED_IDS = ['1', '2', '4', '5']
+const RESERVED_IDS: string[] = [] //保留账号不可修改
 const roleLabels = ['全部角色', '用户', '活动发起人', '管理员', '已封禁']
 const ROLE_VALUES: Array<string | undefined> = [undefined, 'user', 'host', 'admin', 'ban']
 
 const message = useMessage()
 const ready = ref(false)
 const filterId = ref('')
+const filterUserLabel = ref('')
 const filterUserName = ref('')
 const filterStudentNo = ref('')
 const roleIndex = ref(0)
+const showUserPicker = ref(false)
 
 const showForm = ref(false)
 const formMode = ref<'add' | 'edit'>('add')
@@ -215,6 +227,20 @@ function onRolePicked(event: { value?: string | number }): void {
   onSearch()
 }
 
+function onFilterUserSelected(user: PickerUser): void {
+  filterId.value = user.id
+  const name = user.userName || '未命名用户'
+  const studentNo = user.studentNo ? `（${user.studentNo}）` : ''
+  filterUserLabel.value = `${name}${studentNo}`
+  onSearch()
+}
+
+function clearFilterUser(): void {
+  filterId.value = ''
+  filterUserLabel.value = ''
+  onSearch()
+}
+
 function onSearch(): void {
   paged
     .reload({
@@ -291,7 +317,7 @@ async function submitForm(): Promise<void> {
           userAvatar: form.userAvatar.trim() || undefined,
         }),
       )
-      successToast('新增成功（初始口令 12345678）')
+      successToast('新增成功（初始密码 12345678）')
     } else {
       await withConcurrentRetry(() =>
         updateUser({
@@ -370,7 +396,7 @@ async function doReset(): Promise<void> {
     return
   }
   if (resetPasswordValue.value.length < 8) {
-    showTip('新口令不能少于 8 位')
+    showTip('新密码不能少于 8 位')
     return
   }
   resetting.value = true
@@ -380,7 +406,7 @@ async function doReset(): Promise<void> {
     )
     resetPasswordValue.value = ''
     showReset.value = false
-    successToast('口令已重置')
+    successToast('密码已重置')
     paged.refresh().catch((err: unknown) => handleAuthError(err))
   } catch (err) {
     resetPasswordValue.value = ''

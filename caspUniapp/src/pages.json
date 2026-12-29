@@ -48,7 +48,7 @@
 		{
 			"path": "pages/wx-login/index",
 			"style": {
-				"navigationBarTitleText": "小程序登录"
+				"navigationBarTitleText": "微信登录"
 			}
 		},
 		{

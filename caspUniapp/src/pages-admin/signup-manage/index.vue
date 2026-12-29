@@ -5,17 +5,13 @@
     <view v-else class="content casp-grid">
       <view class="context">
         <text class="context-title">{{ activityTitle || '活动报名管理' }}</text>
-        <text class="muted">活动 ID：{{ activityId }}</text>
       </view>
 
       <view class="filters">
-        <wd-input
-          v-model="keyword"
-          placeholder="搜索学号/姓名"
-          confirm-type="search"
-          clearable
-          @confirm="onSearch"
-        />
+        <view class="picker picker-trigger" @click="showUserPicker = true">
+          <text class="picker-text" :class="{ placeholder: !filterUserLabel }">{{ filterUserLabel || '全部用户' }}</text>
+          <text v-if="selectedUserId" class="picker-clear" @click.stop="clearFilterUser">清除</text>
+        </view>
         <wd-picker
           :columns="statusLabels"
           :model-value="statusLabels[statusIndex]"
@@ -70,6 +66,14 @@
         </view>
       </view>
     </wd-popup>
+    <UserPickerPopup
+      v-model="showUserPicker"
+      source="activity"
+      :activity-id="activityId"
+      :selected="selectedUserId ? [{ id: selectedUserId }] : []"
+      title="筛选报名用户"
+      @select="onFilterUserSelected"
+    />
     <wd-message-box />
   </view>
 </template>
@@ -81,6 +85,7 @@ import { useMessage } from 'wot-design-uni'
 import type { SignUpQueryRequest, SignUpVO } from '@/api/generated'
 import { auditSignUp, exportSignUp, listActivitySignUpVOByPage } from '@/api/modules/signUp'
 import { ApiError } from '@/api/types'
+import UserPickerPopup, { type PickerUser } from '@/components/UserPickerPopup.vue'
 import { usePagedList, type PageResult } from '@/hooks/usePagedList'
 import { handleAuthError, requireLogin } from '@/utils/auth'
 import { successToast } from '@/utils/notify'
@@ -98,6 +103,9 @@ const ready = ref(false)
 const activityId = ref('')
 const activityTitle = ref('')
 const keyword = ref('')
+const selectedUserId = ref('')
+const filterUserLabel = ref('')
+const showUserPicker = ref(false)
 const statusIndex = ref(0)
 const exporting = ref(false)
 const submitting = ref(false)
@@ -134,6 +142,22 @@ onLoad((options) => {
 
 function onSearch(): void {
   paged.reload({ keyword: keyword.value } as Partial<SignUpQueryRequest>).catch((err: unknown) => handleAuthError(err))
+}
+
+function onFilterUserSelected(user: PickerUser): void {
+  selectedUserId.value = user.id
+  keyword.value = user.studentNo || user.userName || ''
+  const name = user.userName || '未命名用户'
+  const studentNo = user.studentNo ? `（${user.studentNo}）` : ''
+  filterUserLabel.value = `${name}${studentNo}`
+  onSearch()
+}
+
+function clearFilterUser(): void {
+  selectedUserId.value = ''
+  filterUserLabel.value = ''
+  keyword.value = ''
+  onSearch()
 }
 
 function onStatusPicked(event: { value?: string | number }): void {

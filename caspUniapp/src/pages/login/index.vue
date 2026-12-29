@@ -11,31 +11,30 @@
     </view>
     <view class="btns">
       <wd-button type="primary" size="large" block @click="onLogin">登录</wd-button>
-      <text class="hint">注册入口预留（F2 不调用写接口）</text>
-    </view>
-    <view class="result" v-if="last.code !== '-'">
-      <view>code: {{ last.code }}</view>
-      <view>message: {{ last.message }}</view>
+      <!-- #ifdef MP-WEIXIN -->
+      <wd-button type="info" size="large" block class="wx-btn" @click="onWxLogin">微信登录</wd-button>
+      <!-- #endif -->
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { ref } from 'vue'
 import { userLogin } from '@/api/modules/user'
+import { login as wxLogin } from '@/api/modules/wx'
 import { tokenStore } from '@/api/token'
 import { useUserStore } from '@/stores/user'
 import { ApiError } from '@/api/types'
 import { handleAuthError } from '@/utils/auth'
 import { successToast } from '@/utils/notify'
+import type { LoginUserVO } from '@/api/generated'
 
 const account = ref('')
 const password = ref('')
-const last = reactive<{ code: string; message: string }>({ code: '-', message: '-' })
 
 async function onLogin(): Promise<void> {
   if (!account.value || !password.value) {
-    handleAuthError(new ApiError(40000, '请输入账号和口令'))
+    handleAuthError(new ApiError(40000, '请输入账号和密码'))
     return
   }
   try {
@@ -47,16 +46,39 @@ async function onLogin(): Promise<void> {
       tokenStore.set(user.loginToken)
     }
     useUserStore().setLogin(user)
-    last.code = '0'
-    last.message = 'ok'
     successToast('登录成功')
     uni.reLaunch({ url: '/pages/activity/index' })
   } catch (err) {
-    if (err instanceof ApiError) {
-      last.code = String(err.code)
-      last.message = err.message
-    }
     handleAuthError(err)
+  }
+}
+
+async function onWxLogin(): Promise<void> {
+  try {
+    const loginRes = await uni.login()
+    const code = (loginRes as { code?: string }).code
+    if (!code) {
+      handleAuthError(new ApiError(40000, '未获取到微信登录凭证'))
+      return
+    }
+    const res = await wxLogin({ code })
+    if (res.loginToken) {
+      tokenStore.set(res.loginToken)
+    }
+    const store = useUserStore()
+    store.setNeedBind(Boolean(res.needBind))
+    if (res.userInfo) {
+      store.setLogin(res.userInfo as LoginUserVO)
+    }
+    if (res.needBind) {
+      // 微信登录后必须绑定系统内已有学号账号才能进入系统
+      uni.reLaunch({ url: '/pages/wx-login/index' })
+      return
+    }
+    await store.restore()
+    uni.reLaunch({ url: '/pages/activity/index' })
+  } catch (err) {
+    handleAuthError(err, true)
   }
 }
 </script>
@@ -71,6 +93,5 @@ async function onLogin(): Promise<void> {
 .login .field .wd-input::after { display: none; }
 .btns { margin-top: 32rpx; }
 .primary { background: #0071e3; color: #fff; }
-.hint { display: block; color: #6e6e73; font-size: 24rpx; margin-top: 16rpx; }
-.result { margin-top: 24rpx; padding: 16rpx; background: #f5f5f7; border-radius: 8rpx; word-break: break-all; }
+.wx-btn { margin-top: 20rpx; }
 </style>

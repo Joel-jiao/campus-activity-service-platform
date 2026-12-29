@@ -48,10 +48,19 @@ npm run dev:h5          # H5 开发
 npm run dev:mp-weixin   # 微信小程序开发（需微信开发者工具）
 npm run type-check
 npm run test            # Vitest 单元测试（tests/unit）
-npm run build:h5
-npm run build:mp-weixin
 npm run gen:api         # 由后端 /api/v2/api-docs 重新生成接口类型
 ```
+
+生产构建（P0-01：构建时注入接口地址，仓库不保存正式域名；缺少注入会 fail-fast，示例见 `caspUniapp/.env.production.example`）：
+
+```powershell
+$env:VITE_API_BASE_URL_H5 = "https://<正式域名>/api"
+$env:VITE_API_BASE_URL_MP = "https://<正式域名>/api"
+npm run build:h5
+npm run build:mp-weixin
+```
+
+> 小程序登录：微信登录（`wx.login` → `/wx/mini/login`）后必须绑定系统内已有学号账号（`/wx/mini/bind`，学号 + 密码）才能进入系统；未绑定用户由 `App.vue` 与 `requireLogin` 双重拦截跳转 `pages/wx-login/index`。需部署侧注入 `CASP_WX_ENABLED=true` 与 `WX_MINI_APPID`/`WX_MINI_SECRET`（缺省 `false` 时 `/wx/**` 返回 `40330`，小程序回退账号密码登录）。
 
 ## 多实例部署与定时任务（BUS-04）
 

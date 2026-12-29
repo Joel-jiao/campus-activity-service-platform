@@ -42,6 +42,13 @@ describe('requireLogin', () => {
     expect(requireLogin()).toBe(false)
     expect(reLaunchMock).toHaveBeenCalledWith({ url: '/pages/login/index' })
   })
+
+  it('微信用户未绑定学号（needBind）时强制跳绑定页并返回 false', () => {
+    storage[TOKEN_KEY] = 'def-token'
+    useUserStore().setNeedBind(true)
+    expect(requireLogin()).toBe(false)
+    expect(reLaunchMock).toHaveBeenCalledWith({ url: '/pages/wx-login/index' })
+  })
 })
 
 describe('requireRole', () => {

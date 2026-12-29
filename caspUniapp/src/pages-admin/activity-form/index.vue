@@ -741,7 +741,7 @@ async function onSubmit(): Promise<void> {
 
 .activity-form .switch-row :deep(.wd-switch) {
   flex: 0 0 auto;
-  width: var(--wot-switch-width, calc(1.8em + 4px));
+  width: calc(1.8em + 4px);
 }
 
 .form :deep(.wd-button.is-primary),

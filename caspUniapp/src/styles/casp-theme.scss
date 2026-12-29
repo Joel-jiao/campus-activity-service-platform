@@ -410,6 +410,112 @@ uni-page-body {
   transform: rotate(45deg) translateY(-2px);
 }
 
+/* 只读选择触发条（用户/活动列表选择） */
+.casp-page .picker-trigger {
+  gap: 8px;
+  cursor: pointer;
+}
+
+.casp-page .filters .picker-trigger {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.casp-page .picker-trigger .picker-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.casp-page .picker-trigger .picker-text.placeholder {
+  color: $c-muted;
+}
+
+.casp-page .picker-trigger .picker-clear {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: $c-primary;
+}
+
+/* 列表选择弹窗（用户/活动） */
+.casp-page .picker-search {
+  margin-bottom: 10px;
+}
+
+.casp-page .picker-list {
+  box-sizing: border-box;
+  height: 46vh;
+  min-height: 180px;
+  max-height: 360px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid $c-border;
+  border-radius: 12px;
+}
+
+.casp-page .picker-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid $c-bg;
+}
+
+.casp-page .picker-item.active {
+  background: $c-bg;
+}
+
+.casp-page .picker-item-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.casp-page .picker-item-title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: $c-ink;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.casp-page .picker-item-sub {
+  overflow: hidden;
+  font-size: 12px;
+  color: $c-muted;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.casp-page .picker-item-check {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: $c-primary;
+}
+
+.casp-page .picker-state {
+  padding: 14px 12px;
+  font-size: 12px;
+  color: $c-muted;
+  text-align: center;
+}
+
+.casp-page .picker-count {
+  margin-right: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: $c-muted;
+}
+
 .casp-page uni-textarea.textarea,
 .casp-page textarea.textarea {
   display: block;
@@ -1093,6 +1199,18 @@ uni-page-body {
 .mine .row .v {
   font-weight: 500;
   color: $c-ink;
+}
+
+.mine .card .section-title {
+  margin-bottom: 10px;
+}
+
+.mine .modal .field {
+  margin-bottom: 0;
+}
+
+.mine .modal .error-text {
+  margin-top: 4px;
 }
 
 /* 个人中心菜单 */

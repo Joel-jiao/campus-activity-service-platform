@@ -4,17 +4,19 @@
 
     <view v-else class="form">
       <view class="field">
-        <text class="label">接收人用户 ID *</text>
-        <wd-textarea
-          v-model="recipientsText"
-          :maxlength="4000"
-          placeholder="多个用户 ID 用逗号/空格/换行分隔（去重后 1~200 个，仅纯数字）"
-          show-word-limit
-        />
-        <view class="hint">
-          去重后人数：{{ parsed.list.length }}
-          <text v-if="parsed.invalid.length > 0" class="error-text">（含非数字：{{ parsed.invalid.join('、') }}）</text>
+        <text class="label">接收人 *</text>
+        <view class="picker picker-trigger" @click="showUserPicker = true">
+          <text class="picker-text" :class="{ placeholder: selectedUsers.length === 0 }">
+            {{ selectedUsers.length > 0 ? `已选择 ${selectedUsers.length} 位用户` : '点击选择接收人' }}
+          </text>
         </view>
+        <view v-if="selectedUsers.length > 0" class="recipient-list">
+          <view v-for="user in selectedUsers" :key="user.id" class="recipient-chip">
+            <text class="recipient-name">{{ user.userName || '未命名用户' }}<text v-if="user.studentNo">（{{ user.studentNo }}）</text></text>
+            <text class="recipient-remove" @click="removeRecipient(user.id)">×</text>
+          </view>
+        </view>
+        <view class="hint">已选 {{ selectedUsers.length }} 人（最多 200 人，可在列表中按姓名或学号搜索）</view>
       </view>
       <view class="field">
         <text class="label">通知标题 *</text>
@@ -42,15 +44,23 @@
       </view>
       <wd-button type="primary" size="large" block :disabled="submitting" @click="onSubmit">{{ submitting ? '发送中…' : '发送通知' }}</wd-button>
     </view>
+    <UserPickerPopup
+      v-model="showUserPicker"
+      multiple
+      :selected="selectedUsers"
+      title="选择接收人"
+      @confirm="onRecipientsConfirm"
+    />
     <wd-message-box />
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { useMessage } from 'wot-design-uni'
 import { sendNotifications } from '@/api/modules/notification'
+import UserPickerPopup, { type PickerUser } from '@/components/UserPickerPopup.vue'
 import { useUserStore } from '@/stores/user'
 import { handleAuthError, requireLogin, requireRole } from '@/utils/auth'
 import { successToast } from '@/utils/notify'
@@ -61,7 +71,8 @@ const NOTIFY_TYPE_VALUES = ['system', 'activity', 'audit', 'signUp', 'checkIn', 
 
 const message = useMessage()
 const ready = ref(false)
-const recipientsText = ref('')
+const selectedUsers = ref<PickerUser[]>([])
+const showUserPicker = ref(false)
 const title = ref('')
 const content = ref('')
 const notifyTypeIndex = ref(0)
@@ -69,15 +80,13 @@ const bizType = ref('')
 const bizId = ref('')
 const submitting = ref(false)
 
-const parsed = computed(() => {
-  const tokens = recipientsText.value
-    .split(/[,，、;；\s]+/)
-    .map((item) => item.trim())
-    .filter((item) => item !== '')
-  const list = Array.from(new Set(tokens))
-  const invalid = list.filter((item) => !/^\d+$/.test(item))
-  return { list, invalid }
-})
+function onRecipientsConfirm(users: PickerUser[]): void {
+  selectedUsers.value = users
+}
+
+function removeRecipient(id: string): void {
+  selectedUsers.value = selectedUsers.value.filter((user) => user.id !== id)
+}
 
 onLoad(async () => {
   if (!requireLogin()) {
@@ -115,13 +124,9 @@ function onSubmit(): void {
   if (submitting.value) {
     return
   }
-  const { list, invalid } = parsed.value
+  const list = selectedUsers.value.map((user) => user.id)
   if (list.length === 0) {
-    showTip('请填写接收人用户 ID')
-    return
-  }
-  if (invalid.length > 0) {
-    showTip('接收人必须为纯数字用户 ID')
+    showTip('请选择接收人')
     return
   }
   if (list.length > 200) {
@@ -180,4 +185,40 @@ async function doSend(userIds: string[], titleText: string, contentText: string)
   }
 }
 </script>
+
+<style scoped>
+.recipient-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.recipient-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: #1d1d1f;
+  background: #f5f5f7;
+  border: 1px solid #e8e8ed;
+  border-radius: 999px;
+}
+
+.recipient-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipient-remove {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+  color: #6e6e73;
+  cursor: pointer;
+}
+</style>
 

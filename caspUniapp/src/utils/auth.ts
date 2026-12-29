@@ -8,14 +8,19 @@ export const wxEntry = { visible: false }
 
 /**
  * 页面级登录守卫（uni-app 无 vue-router，页面 onLoad 显式调用）。
- * 有 token 返回 true；否则 reLaunch 到登录页并返回 false。
+ * 有 token 返回 true；否则 reLaunch 到登录页并返回 false；
+ * 小程序微信用户未绑定学号（needBind）时强制进入绑定页并返回 false。
  */
 export function requireLogin(redirectUrl = '/pages/login/index'): boolean {
-  if (tokenStore.get()) {
-    return true
+  if (!tokenStore.get()) {
+    uni.reLaunch({ url: redirectUrl })
+    return false
   }
-  uni.reLaunch({ url: redirectUrl })
-  return false
+  if (useUserStore().state.needBind) {
+    uni.reLaunch({ url: '/pages/wx-login/index' })
+    return false
+  }
+  return true
 }
 
 /** 角色守卫：先登录，再比 userRole；不足提示 40101 并返回 false */

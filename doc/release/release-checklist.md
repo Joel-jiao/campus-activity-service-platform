@@ -1,7 +1,7 @@
 # 校园活动服务平台 · 上线检查单（唯一有效版本，ENG-08）
 
 > 本文件受版本管理，取代历史 `target/fx-http/F6-release-checklist.md`（该副本位于被 `.gitignore` 忽略的 `target/` 下，仅作历史证据，不随仓库保存）。
-> 基线：根 `plan.md` v3.10.7（2026-12-27）；业务接口 **68**；api-docs **68 键**；前端 **20 页**（主包 9 + `pages-admin` 11）；后端全量测试 **254（254 执行 + 0 skip）**。
+> 基线：根 `plan.md` v3.10.27（2026-12-29）；业务接口 **68**；api-docs **68 键**；前端 **20 页**（主包 9 含 `pages/wx-login` + `pages-admin` 11）；后端全量测试 **254（254 执行 + 0 skip）**；前端单测 **34/34**。
 
 ---
 
@@ -10,6 +10,7 @@
 | 项 | 口径 |
 | --- | --- |
 | 鉴权与角色 | 双通道 `X-Login-Token`（Redis `casp:auth:token:{token}`）+ HttpSession 兜底；四角色 `user/host/admin/ban`；全局中间件 `RoleAccessInterceptor` + `RoleAccessPolicyRegistry` 68 条白名单（未登记 fail-closed）；角色不足/封禁/非法角色 **HTTP 403 + `code=40300`**，匿名 **HTTP 200 + `code=40100`**；角色变更同事务写 `operation_log`（操作人/时间/原角色/目标角色） |
+| 小程序登录 | 小程序静默 `wx.login` → `POST /wx/mini/login`；`needBind=true` 时必须经 `pages/wx-login` 绑定系统内已有学号账号（`POST /wx/mini/bind`，学号+密码）才能进入系统（`App.vue` + `requireLogin` 双重拦截）；手机号授权入口保持关闭；开关 `CASP_WX_ENABLED` 默认 `false`（关闭时 `/wx/**` 返回 `40330`，小程序回退账号密码登录） |
 | 活动生命周期 | host 发布 → `status=0` 待审核（公开不可见）→ admin 审核 `0→1` 公开；`POST /activity/shelf` 下架 `1→5`（通知报名人）/ 上架 `5→0` 待审核；非法状态 `40311`；属主越权 `40310` |
 | 上传 | `POST /file/upload`：三类 biz（头像 ≤1MB、封面/评价 ≤5MB）；仅 `jpeg/jpg/png/webp`（禁 svg）；文件头魔数校验；文件名 `8位随机.小写后缀`；返回 `CASP_COS_HOST + 路径` |
 | 手机号落库加密 | `user.userPhone varchar(128)` 存 AES-256-GCM 密文（`v1:` + Base64(12B IV ‖ 密文 ‖ 16B tag)）；接口按授权视角回显明文或 `null`；`CASP_PHONE_KEY` 生产必填（Base64 32 字节），轮换期 `CASP_PHONE_KEY_OLD` |
@@ -42,6 +43,7 @@
 | `CASP_PHONE_KEY` | prod 必填 | dev 本地开发默认密钥 | prod 缺失/占位符/非法 Base64/非 32 字节启动 fail-fast（`PhoneCryptoManager`） | Base64 编码 32 字节 AES-256-GCM 密钥 |
 | `CASP_PHONE_KEY_OLD` | 密钥轮换期可选 | 空 | 非法格式启动 fail-fast | 仅用于解密旧密文；新写入始终用 `CASP_PHONE_KEY` |
 | `CASP_CHECKIN_SECRET` | prod 必填 | dev 本地开发默认值 | prod 为空启动 fail-fast（`CheckInCodeManager`） | 签到码 HMAC 高熵密钥 |
+| `VITE_API_BASE_URL_H5` / `VITE_API_BASE_URL_MP` | 生产前端构建必填（构建时注入） | 空（`.env.production` 不保存正式域名） | `caspUniapp/scripts/build.mjs` 缺失/占位/非 URL 即非 0 退出（fail-fast） | 前端构建时注入接口地址；示例见 `caspUniapp/.env.production.example` |
 
 ---
 
@@ -49,10 +51,15 @@
 
 1. **备份**：`mysqldump --login-path=<生产只读备份账号> casp_db` 到独立目录并记录大小/SHA256；校验 `Dump completed`。
 2. **DDL（仅已评审补丁）**：按需执行 `sql/patch_20261224_user_phone_encrypt.sql`（`user.userPhone` 扩为 `varchar(128)`）；CORE 字段补丁 `sql/patch_20261224_core_align.sql` 按其记录状态执行；**禁止执行 `sql/create_table.sql`**。
-3. **注入密钥与环境变量**：按 §2 全表注入（含 `CASP_PHONE_KEY`；轮换期加 `CASP_PHONE_KEY_OLD`）。
-4. **部署新包**：发布本次构建产物（`mvnw.cmd package -DskipTests` 生成的 jar）。
+3. **注入密钥与环境变量**：按 §2 全表注入（含 `CASP_PHONE_KEY`；轮换期加 `CASP_PHONE_KEY_OLD`；启用小程序时注入 `CASP_WX_ENABLED=true` 与 `WX_MINI_APPID`/`WX_MINI_SECRET`）。
+4. **部署新包**：后端发布本次构建产物（`mvnw.cmd package -DskipTests` 生成的 jar）；前端按构建时注入重新构建双端包并部署（PowerShell）：
+   ```powershell
+   $env:VITE_API_BASE_URL_H5 = "https://<正式域名>/api"; npm run build:h5
+   $env:VITE_API_BASE_URL_MP = "https://<正式域名>/api"; npm run build:mp-weixin
+   ```
 5. **手机号回填**：以 `--casp.phone-crypto.migration-mode=encrypt` 启动执行一次存量明文回填，日志仅记录处理条数；完成后改回默认 `none` 重启；校验无 `userPhone` 非 `v1:` 明文行。
-6. **验收**：启动日志无 ERROR、`/api/v2/api-docs` 键数 68（需 Basic 认证）、`/api/activityCategory/list` `code=0`、四角色权限与登录链路冒烟、上传/导出/通知按端回归。
+6. **账号口令处置（P0-06）**：生产禁止导入 `sql/demo_data.sql` / `sql/demo_data_v2.sql`；保留的管理/初始账号必须在上线前改为强口令（`sql/create_table.sql` 种子 `admin`/`2023010101`/`host` 默认口令为 `12345678`，禁止沿用）；核验 `SELECT userAccount,userRole FROM user WHERE deleteTime IS NULL` 无演示/测试账号残留。
+7. **验收**：启动日志无 ERROR、`/api/v2/api-docs` 键数 68（需 Basic 认证）、`/api/activityCategory/list` `code=0`、四角色权限与登录链路冒烟、小程序微信登录与绑定学号链路、上传/导出/通知按端回归。
 
 ---
 
@@ -71,14 +78,14 @@
 
 | 编号 | 项 | 解除判据 |
 | --- | --- | --- |
-| **FUNC-01** | 小程序手机号登录/绑定 | 发布隐私协议；确认真实 appid/secret；真机联调 `/wx/mini/phone` 通过；放开 `wx-login/index.vue` 入口（当前 `v-if="false"`） |
+| **FUNC-01** | 小程序微信登录与学号绑定 | 发布隐私协议；确认真实 appid/secret；部署侧注入 `CASP_WX_ENABLED=true` 与 `WX_MINI_APPID`/`WX_MINI_SECRET`；真机联调微信登录（`wx.login` → `/wx/mini/login`）与绑定系统已有学号账号（`/wx/mini/bind`）通过；未绑定用户被强制停留在 `pages/wx-login/index` 绑定页（手机号授权入口保持关闭，非必需） |
 | **FUNC-02** | 真实 COS 凭据与正向上传 | 注入 `CASP_COS_*` 与 `CASP_COS_HOST`；合法上传返回 URL 且可访问；头像/封面/评价图三类回归通过 |
-| **FUNC-03** | 生产域名与 H5/接口地址 | 确定正式 HTTPS 域名与 Nginx 反代；替换 `caspUniapp/.env.production` 占位域名并重新构建双端包；H5 部署态回归通过 |
+| **FUNC-03** | 生产域名与 H5/接口地址 | 确定正式 HTTPS 域名与 Nginx 反代；构建时注入 `VITE_API_BASE_URL_H5` / `VITE_API_BASE_URL_MP` 重新构建双端包（仓库 `.env.production` 不保存正式域名）；H5 部署态回归通过 |
 | **FUNC-04** | 小程序 appid 归属与合法域名 | 账号方确认 `wxb777aa786d0e9363` 归属；微信公众平台登记 request/upload/download 合法域名；真机请求不被拦截 |
 | **FUNC-05** | 小程序真机导出打开 | 真机回归导出 xlsx 后 `openDocument` 可正常打开 |
 | **FUNC-06** | 生产 CORS 白名单注入 | 按实际 H5 域名注入 `CASP_CORS_ALLOWED_ORIGIN_PATTERNS`；浏览器跨域请求正常（同源可留空） |
 | **FUNC-07** | 生产 Knife4j 强凭据 | 注入强 `CASP_KNIFE4J_USERNAME/PASSWORD`；prod 启动成功且 api-docs 401/401/200 |
-| **FUNC-08** | 小程序模拟器 20 页回归 | 主包 9 + `pages-admin` 11 = 20 页在微信开发者工具模拟器逐页冒烟并留存证据（本轮尝试：CLI 存在且已登录，但 `cli auto --auto-port 9420` 后 IDE 进程退出、9420 未保持监听，未产出证据，保持未完成） |
+| **FUNC-08** | 小程序模拟器 20 页回归 | 主包 9（含 `pages/wx-login`）+ `pages-admin` 11 = 20 页在微信开发者工具模拟器逐页冒烟并留存证据（2026-12-29 恢复 `wx-login` 页面后产物核对主包 9 + 分包 11；模拟器逐页回归仍未产出证据，保持未完成） |
 | **FUNC-09** | `manifest.json` 平台配置确认 | 核对 `mp-weixin.appid=wxb777aa786d0e9363` 与构建产物 `project.config.json` 一致；顶层 `appid` 为 DCloud 应用标识，空值告警不影响小程序上传，发布前与 FUNC-04 一并向账号方确认 |
 | **FUNC-10** | 凭据/密钥零泄漏复扫与生产注入 | 仓库复扫无真实凭据/密钥/手机号泄漏（2026-12-27 本地复扫：52 命中均为测试虚构号段与历史文档占位/旧默认说明）；生产环境按 §2 注入并二次复扫 |
 
@@ -107,6 +114,8 @@ $env:CASP_DB_PASSWORD="<本机口令>"   # 不写入仓库/日志
 cd caspUniapp
 npm run test
 npm run type-check
+$env:VITE_API_BASE_URL_H5="https://<正式域名>/api"
+$env:VITE_API_BASE_URL_MP="https://<正式域名>/api"
 npm run build:h5
 npm run build:mp-weixin
 

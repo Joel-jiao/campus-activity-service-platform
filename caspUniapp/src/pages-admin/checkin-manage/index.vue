@@ -5,7 +5,6 @@
     <view v-else class="content">
       <view class="context">
         <text class="context-title">{{ activityTitle || '活动签到管理' }}</text>
-        <text class="muted">活动 ID：{{ activityId }}</text>
       </view>
 
       <view class="section code-section">
@@ -20,7 +19,10 @@
 
       <view class="section manual-section">
         <view class="section-title">手动补签（type=4）</view>
-        <wd-input v-model="manualUserId" type="number" placeholder="被补签用户 ID（必填）" clearable />
+        <view class="picker picker-trigger manual-user-trigger" @click="showManualUserPicker = true">
+          <text class="picker-text" :class="{ placeholder: !manualUserLabel }">{{ manualUserLabel || '点击选择被补签用户' }}</text>
+          <text v-if="manualUserId" class="picker-clear" @click.stop="clearManualUser">清除</text>
+        </view>
         <wd-input v-model="manualReason" :maxlength="255" placeholder="补签原因（可选，≤255）" clearable />
         <wd-button type="primary" size="small" :disabled="manualSubmitting" @click="onManualCheckIn">
           {{ manualSubmitting ? '提交中…' : '确认补签' }}
@@ -94,6 +96,15 @@
         </view>
       </view>
     </wd-popup>
+
+    <UserPickerPopup
+      v-model="showManualUserPicker"
+      source="activity"
+      :activity-id="activityId"
+      :selected="manualUserId ? [{ id: manualUserId }] : []"
+      title="选择被补签用户"
+      @select="onManualUserSelected"
+    />
   </view>
 </template>
 
@@ -108,6 +119,7 @@ import {
   manualCheckIn,
 } from '@/api/modules/checkIn'
 import { ApiError } from '@/api/types'
+import UserPickerPopup, { type PickerUser } from '@/components/UserPickerPopup.vue'
 import { usePagedList, type PageResult } from '@/hooks/usePagedList'
 import { handleAuthError, requireLogin } from '@/utils/auth'
 import { successToast } from '@/utils/notify'
@@ -127,6 +139,8 @@ const activityTitle = ref('')
 const codeInfo = ref<CheckInCodeVO | null>(null)
 const codeLoading = ref(false)
 const manualUserId = ref('')
+const manualUserLabel = ref('')
+const showManualUserPicker = ref(false)
 const manualReason = ref('')
 const manualSubmitting = ref(false)
 const keyword = ref('')
@@ -180,13 +194,25 @@ async function loadCode(): Promise<void> {
   }
 }
 
+function onManualUserSelected(user: PickerUser): void {
+  manualUserId.value = user.id
+  const name = user.userName || '未命名用户'
+  const studentNo = user.studentNo ? `（${user.studentNo}）` : ''
+  manualUserLabel.value = `${name}${studentNo}`
+}
+
+function clearManualUser(): void {
+  manualUserId.value = ''
+  manualUserLabel.value = ''
+}
+
 async function onManualCheckIn(): Promise<void> {
   if (manualSubmitting.value) {
     return
   }
   const userId = manualUserId.value.trim()
   if (!userId) {
-    showTip('请输入被补签用户 ID')
+    showTip('请选择被补签用户')
     return
   }
   if (!/^\d+$/.test(userId)) {
@@ -295,4 +321,10 @@ onReachBottom(() => {
   }
 })
 </script>
+
+<style scoped>
+.manual-user-trigger {
+  margin-bottom: 10px;
+}
+</style>
 
