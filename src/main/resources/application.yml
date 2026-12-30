@@ -98,10 +98,10 @@ casp:
     session-key-ttl: 7200
     # 登录 code 防重放窗口（秒）
     login-code-ttl: 300
-    # 绑定学号密码错误最大次数（10 分钟内）
+    # 同一学号账户密码错误最大次数，达到后锁定
     bind-max-fail: 5
-    # 绑定失败限流锁定时间（秒）
-    bind-lock-ttl: 600
+    # 绑定密码错误锁定时间（秒，到期自动解锁），同时作为失败计数窗口
+    bind-lock-ttl: 300
     # 桩模式（仅自动化测试/HTTP 取证使用；生产必须 false，R9 检查项 TD-21）
     stub-enabled: false
   # 登录失败限流/锁定（SEC-05）

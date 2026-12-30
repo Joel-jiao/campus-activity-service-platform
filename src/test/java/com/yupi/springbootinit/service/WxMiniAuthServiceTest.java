@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -86,6 +87,11 @@ class WxMiniAuthServiceTest {
 
     private final Set<String> codeKeys = new HashSet<>();
 
+    /**
+     * 绑定失败限流键片段（按学号账户维度）
+     */
+    private final Set<String> bindAccountKeys = new HashSet<>();
+
     @AfterEach
     void cleanup() {
         UserContext.clear();
@@ -96,7 +102,10 @@ class WxMiniAuthServiceTest {
         }
         for (Long userId : redisUserIds) {
             stringRedisTemplate.delete("casp:wx:sess:idx:" + userId);
-            stringRedisTemplate.delete("casp:wx:bind:" + userId);
+        }
+        for (String accountKey : bindAccountKeys) {
+            stringRedisTemplate.delete("casp:wx:bind:fail:" + accountKey);
+            stringRedisTemplate.delete("casp:wx:bind:lock:" + accountKey);
         }
         for (String codeKey : codeKeys) {
             stringRedisTemplate.delete(codeKey);
@@ -110,6 +119,7 @@ class WxMiniAuthServiceTest {
         }
         tokens.clear();
         codeKeys.clear();
+        bindAccountKeys.clear();
         dbUserIds.clear();
         redisUserIds.clear();
     }
@@ -404,28 +414,31 @@ class WxMiniAuthServiceTest {
     }
 
     @Test
-    void wt8_bindConflictAndRateLimit() {
+    void wt8_bindConflictAndRateLimit() throws Exception {
         String account1 = "r8st" + System.nanoTime();
         String studentNo1 = "r8no" + System.nanoTime();
         String rawPwd1 = "R8Pass12345";
         createUserFixture(account1, null, null, studentNo1, "user");
+        trackBindAccount(studentNo1);
         String openId1 = uid("r8openid");
         WxMiniLoginVO login1 = login(openId1, null);
         String token1 = login1.getLoginToken();
 
-        // 先失败 2 次，再成功绑定：成功应删除限流 key
+        // 先失败 2 次，再成功绑定：成功应清空失败计数
         WxMiniBindRequest wrong = new WxMiniBindRequest();
         wrong.setStudentNo(studentNo1);
         wrong.setPassword("WrongPass123");
         assertBiz(() -> wxMiniAuthService.bind(wrong, token1), ErrorCode.BIND_FAILED);
         assertBiz(() -> wxMiniAuthService.bind(wrong, token1), ErrorCode.BIND_FAILED);
-        Assertions.assertEquals("2", stringRedisTemplate.opsForValue().get("casp:wx:bind:" + login1.getUserId()));
+        Assertions.assertEquals("2", bindFailValue(studentNo1));
+        Assertions.assertNull(bindLockTtl(studentNo1), "未达阈值不应写入锁定键");
 
         WxMiniBindRequest right1 = new WxMiniBindRequest();
         right1.setStudentNo(studentNo1);
         right1.setPassword(rawPwd1);
         wxMiniAuthService.bind(right1, token1);
-        Assertions.assertNull(stringRedisTemplate.opsForValue().get("casp:wx:bind:" + login1.getUserId()));
+        Assertions.assertNull(bindFailValue(studentNo1));
+        Assertions.assertNull(bindLockTtl(studentNo1));
 
         // 第二个微信绑定同一学号 → 40336
         WxMiniLoginVO login2 = login(uid("r8openid"), null);
@@ -434,23 +447,40 @@ class WxMiniAuthServiceTest {
         dup.setPassword(rawPwd1);
         assertBiz(() -> wxMiniAuthService.bind(dup, login2.getLoginToken()), ErrorCode.STUDENT_NO_BOUND);
 
-        // 第三个微信连续错 5 次后第 6 次即使密码正确也被限流 40337
+        // 同一学号账户连续错 5 次 → 写入带 TTL 的锁定键（5 分钟），第 6 次即使密码正确也被拒
+        String account2 = "r8st2" + System.nanoTime();
+        String studentNo2 = "r8no2" + System.nanoTime();
+        User student2 = createUserFixture(account2, null, null, studentNo2, "user");
+        trackBindAccount(studentNo2);
         WxMiniLoginVO login3 = login(uid("r8openid"), null);
         WxMiniBindRequest wrong3 = new WxMiniBindRequest();
-        wrong3.setStudentNo(studentNo1);
+        wrong3.setStudentNo(studentNo2);
         wrong3.setPassword("WrongPass123");
-        for (int i = 1; i <= 5; i++) {
+        for (int i = 1; i <= 4; i++) {
             final int expect = i;
             assertBiz(() -> wxMiniAuthService.bind(wrong3, login3.getLoginToken()), ErrorCode.BIND_FAILED);
-            Assertions.assertEquals(String.valueOf(expect),
-                    stringRedisTemplate.opsForValue().get("casp:wx:bind:" + login3.getUserId()));
+            Assertions.assertEquals(String.valueOf(expect), bindFailValue(studentNo2));
+            Assertions.assertNull(bindLockTtl(studentNo2));
         }
-        Long ttl = stringRedisTemplate.getExpire("casp:wx:bind:" + login3.getUserId(), TimeUnit.SECONDS);
-        Assertions.assertTrue(ttl != null && ttl > 0 && ttl <= 600);
-        WxMiniBindRequest right3 = new WxMiniBindRequest();
-        right3.setStudentNo(studentNo1);
-        right3.setPassword(rawPwd1);
-        assertBiz(() -> wxMiniAuthService.bind(right3, login3.getLoginToken()), ErrorCode.BIND_FAILED);
+        assertBiz(() -> wxMiniAuthService.bind(wrong3, login3.getLoginToken()), ErrorCode.BIND_FAILED);
+        Assertions.assertNull(bindFailValue(studentNo2), "触发锁定后失败计数键应被清理");
+        Long lockTtl = bindLockTtl(studentNo2);
+        Assertions.assertNotNull(lockTtl);
+        Assertions.assertTrue(lockTtl > 0L && lockTtl <= 300L, "锁定时间应不超过 5 分钟，实际=" + lockTtl);
+
+        // 锁定维度是学号账户：换一个微信尝试同一账户同样被拦（不可换号绕过）
+        WxMiniLoginVO login4 = login(uid("r8openid"), null);
+        WxMiniBindRequest right2 = new WxMiniBindRequest();
+        right2.setStudentNo(studentNo2);
+        right2.setPassword(rawPwd1);
+        assertBiz(() -> wxMiniAuthService.bind(right2, login4.getLoginToken()), ErrorCode.BIND_FAILED);
+
+        // 锁键到期即自动解锁（非永久锁定）：缩短 TTL 模拟 5 分钟到期后用正确密码绑定成功
+        stringRedisTemplate.expire(bindLockKey(studentNo2), 1L, TimeUnit.SECONDS);
+        Thread.sleep(1200L);
+        WxMiniBindVO bindVO = wxMiniAuthService.bind(right2, login3.getLoginToken());
+        Assertions.assertEquals(student2.getId(), bindVO.getUserId());
+        Assertions.assertFalse(wxMiniAuthService.getSession(login3.getLoginToken()).getNeedBind());
 
         // 缺 token → 40100
         assertBiz(() -> wxMiniAuthService.bind(right1, null), ErrorCode.NOT_LOGIN_ERROR);
@@ -458,11 +488,12 @@ class WxMiniAuthServiceTest {
         // 非 user 角色目标 → 40337
         String adminNo = "r8ad" + System.nanoTime();
         createUserFixture("r8ad" + System.nanoTime(), null, null, adminNo, "admin");
-        WxMiniLoginVO login4 = login(uid("r8openid"), null);
+        trackBindAccount(adminNo);
+        WxMiniLoginVO login5 = login(uid("r8openid"), null);
         WxMiniBindRequest adminReq = new WxMiniBindRequest();
         adminReq.setStudentNo(adminNo);
         adminReq.setPassword("R8Pass12345");
-        assertBiz(() -> wxMiniAuthService.bind(adminReq, login4.getLoginToken()), ErrorCode.BIND_FAILED);
+        assertBiz(() -> wxMiniAuthService.bind(adminReq, login5.getLoginToken()), ErrorCode.BIND_FAILED);
     }
 
     @Test
@@ -555,8 +586,9 @@ class WxMiniAuthServiceTest {
         Integer protectedActive = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM user WHERE deleteTime IS NULL AND id IN (1,2,4,5)", Integer.class);
         Assertions.assertEquals(4, protectedActive);
-        Assertions.assertEquals(4, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM user WHERE deleteTime IS NULL AND id IN (1,2,4,5) AND miniOpenId IS NULL AND unionId IS NULL AND mpOpenId IS NULL",
+        // 保护账号不得被 R8 夹具绑定（真实真机联调写入的 openid 属合法数据，不在断言范围）
+        Assertions.assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user WHERE id IN (1,2,4,5) AND (miniOpenId LIKE 'r8%' OR unionId LIKE 'r8%' OR miniOpenId LIKE 'wx\\_%')",
                 Integer.class));
         // 不调用任何审计端点，operation_log / notification 不应变化
         Assertions.assertEquals(opLogBefore, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM operation_log", Integer.class));
@@ -680,5 +712,28 @@ class WxMiniAuthServiceTest {
     private void assertBiz(Runnable action, ErrorCode expected) {
         BusinessException ex = Assertions.assertThrows(BusinessException.class, action::run);
         Assertions.assertEquals(expected.getCode(), ex.getCode(), ex.getMessage());
+    }
+
+    /**
+     * 登记学号账户，便于收尾清理绑定限流键（按学号账户维度）
+     */
+    private void trackBindAccount(String studentNo) {
+        bindAccountKeys.add(studentNo.trim().toLowerCase(Locale.ROOT));
+    }
+
+    private String bindFailValue(String studentNo) {
+        return stringRedisTemplate.opsForValue().get("casp:wx:bind:fail:" + studentNo.trim().toLowerCase(Locale.ROOT));
+    }
+
+    private Long bindLockTtl(String studentNo) {
+        String key = bindLockKey(studentNo);
+        if (!Boolean.TRUE.equals(stringRedisTemplate.hasKey(key))) {
+            return null;
+        }
+        return stringRedisTemplate.getExpire(key, TimeUnit.SECONDS);
+    }
+
+    private String bindLockKey(String studentNo) {
+        return "casp:wx:bind:lock:" + studentNo.trim().toLowerCase(Locale.ROOT);
     }
 }

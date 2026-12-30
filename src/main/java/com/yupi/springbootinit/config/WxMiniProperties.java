@@ -43,9 +43,9 @@ public class WxMiniProperties {
     private int bindMaxFail = 5;
 
     /**
-     * 绑定失败限流锁定时间（秒）
+     * 绑定密码错误锁定时间（秒），同时作为失败计数窗口；到期自动解锁
      */
-    private long bindLockTtl = 600L;
+    private long bindLockTtl = 300L;
 
     /**
      * 桩模式（仅测试/取证使用，生产禁止开启）

@@ -35,6 +35,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import javax.annotation.Resource;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -53,13 +54,17 @@ public class WxMiniAuthServiceImpl implements WxMiniAuthService {
 
     private static final String CODE_KEY_PREFIX = "casp:wx:code:";
 
-    private static final String BIND_KEY_PREFIX = "casp:wx:bind:";
+    private static final String BIND_KEY_PREFIX = "casp:wx:bind:fail:";
+
+    private static final String BIND_LOCK_KEY_PREFIX = "casp:wx:bind:lock:";
 
     private static final int MAX_CODE_LENGTH = 128;
 
     private static final int MAX_STUDENT_NO_LENGTH = 32;
 
     private static final int MAX_PASSWORD_LENGTH = 128;
+
+    private static final int MAX_ACCOUNT_KEY_LENGTH = 64;
 
     private static final int MAX_CONCURRENT_RETRY = 3;
 
@@ -161,16 +166,11 @@ public class WxMiniAuthServiceImpl implements WxMiniAuthService {
         }
         User currentUser = resolveTokenUser(loginToken);
         Long currentUserId = currentUser.getId();
-        String failKey = BIND_KEY_PREFIX + currentUserId;
-        String failVal = stringRedisTemplate.opsForValue().get(failKey);
-        if (StringUtils.isNotBlank(failVal)) {
-            try {
-                if (Integer.parseInt(failVal) >= wxMiniProperties.getBindMaxFail()) {
-                    throw new BusinessException(ErrorCode.BIND_FAILED, "尝试次数过多，请稍后再试");
-                }
-            } catch (NumberFormatException ignored) {
-                // 异常计数按未锁定处理
-            }
+        // 失败限流维度为「用户输入的学号账户」：同一账户 5 次密码错误锁定 5 分钟，到期自动解锁
+        String accountKey = normalizeAccountKey(studentNo);
+        if (isBindLocked(accountKey)) {
+            throw new BusinessException(ErrorCode.BIND_FAILED,
+                    "密码错误次数过多，请 " + resolveLockRemainMinutes(accountKey) + " 分钟后再试");
         }
         // 目标必须是唯一有效的普通用户（按账号或学号匹配）
         LambdaQueryWrapper<User> targetQuery = new LambdaQueryWrapper<>();
@@ -180,17 +180,17 @@ public class WxMiniAuthServiceImpl implements WxMiniAuthService {
                         .eq(User::getStudentNo, studentNo));
         List<User> candidates = userService.list(targetQuery);
         if (candidates == null || candidates.size() != 1) {
-            recordBindFailure(failKey);
+            recordBindFailure(accountKey);
             log.info("wx mini bind failed, userId = {}, reason = target_not_unique", currentUserId);
             throw new BusinessException(ErrorCode.BIND_FAILED);
         }
         User target = candidates.get(0);
         if (!userService.matchesLoginPassword(target, password)) {
-            recordBindFailure(failKey);
+            recordBindFailure(accountKey);
             log.info("wx mini bind failed, userId = {}, reason = password", currentUserId);
             throw new BusinessException(ErrorCode.BIND_FAILED);
         }
-        stringRedisTemplate.delete(failKey);
+        clearBindFailures(accountKey);
 
         WxSession session = wxSessionCache.get(loginToken);
         if (session == null || StringUtils.isBlank(session.getOpenId())) {
@@ -419,11 +419,58 @@ public class WxMiniAuthServiceImpl implements WxMiniAuthService {
                 && StringUtils.isBlank(user.getStudentNo());
     }
 
-    private void recordBindFailure(String failKey) {
+    /**
+     * 账户失败计数键是否已锁定（锁键带 TTL，Redis 到期即自动解锁）
+     */
+    private boolean isBindLocked(String accountKey) {
+        return Boolean.TRUE.equals(stringRedisTemplate.hasKey(BIND_LOCK_KEY_PREFIX + accountKey));
+    }
+
+    /**
+     * 剩余锁定分钟数（向上取整，最小 1 分钟）
+     */
+    private long resolveLockRemainMinutes(String accountKey) {
+        Long seconds = stringRedisTemplate.getExpire(BIND_LOCK_KEY_PREFIX + accountKey, TimeUnit.SECONDS);
+        if (seconds == null || seconds <= 0L) {
+            return 1L;
+        }
+        return (seconds + 59L) / 60L;
+    }
+
+    /**
+     * 记录一次绑定失败：窗口内计数，达到阈值时写入带 TTL 的锁定键并清理计数键
+     */
+    private void recordBindFailure(String accountKey) {
+        String failKey = BIND_KEY_PREFIX + accountKey;
         Long count = stringRedisTemplate.opsForValue().increment(failKey);
-        if (count != null && count == 1L) {
+        if (count == null) {
+            return;
+        }
+        if (count == 1L) {
             stringRedisTemplate.expire(failKey, wxMiniProperties.getBindLockTtl(), TimeUnit.SECONDS);
         }
+        if (count >= wxMiniProperties.getBindMaxFail()) {
+            stringRedisTemplate.opsForValue().set(BIND_LOCK_KEY_PREFIX + accountKey, "1",
+                    wxMiniProperties.getBindLockTtl(), TimeUnit.SECONDS);
+            stringRedisTemplate.delete(failKey);
+            log.warn("wx mini bind locked, lockTtlSeconds = {}", wxMiniProperties.getBindLockTtl());
+        }
+    }
+
+    /**
+     * 绑定成功：清空账户失败计数与锁定键
+     */
+    private void clearBindFailures(String accountKey) {
+        stringRedisTemplate.delete(BIND_KEY_PREFIX + accountKey);
+        stringRedisTemplate.delete(BIND_LOCK_KEY_PREFIX + accountKey);
+    }
+
+    /**
+     * 账户键规范化：去首尾空白 + 小写 + 截断，避免大小写/空白变体绕过同一账户计数
+     */
+    private String normalizeAccountKey(String account) {
+        String normalized = StringUtils.trimToEmpty(account).toLowerCase(Locale.ROOT);
+        return StringUtils.left(normalized, MAX_ACCOUNT_KEY_LENGTH);
     }
 
     /**
